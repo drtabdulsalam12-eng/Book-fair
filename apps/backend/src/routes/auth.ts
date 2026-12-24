@@ -9,6 +9,7 @@ import { requireAuth, type AuthRequest } from "../middleware/requireAuth.js";
 import { issueEmailVerification } from "../services/emailVerification.service.js";
 
 export const authRouter = Router();
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -24,13 +25,13 @@ const registerSchema = z.object({
   password: z.string().min(8, "كلمة المرور لازم تكون 8 أحرف على الأقل.").max(72),
 });
 const loginSchema = z.object({
-  email: z.string().trim().email(),
+  email: z.string().trim().email().max(254),
   password: z.string().min(1).max(72),
 });
 
-function createAccessToken(user: { id: string; role: string }) {
+function createAccessToken(user: { id: string; role: string; tokenVersion: number }): string {
   return jwt.sign(
-    { role: user.role },
+    { role: user.role, ver: user.tokenVersion },
     env.JWT_SECRET,
     { subject: user.id, expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }
   );
@@ -56,19 +57,27 @@ authRouter.post("/register", async (req, res, next) => {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const existing = await User.findOne({ email });
-    if (existing) {
-      return res.status(409).json({ error: { code: "EMAIL_EXISTS", message: "البريد الإلكتروني مسجل بالفعل. جرّبي تسجيل الدخول أو إعادة إرسال رابط التحقق." } });
-    }
-
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    const user = await User.create({
-      name: parsed.data.name,
-      email,
-      passwordHash,
-      role: "reader",
-      emailVerified: false,
-    });
+
+    let user;
+    try {
+      user = await User.create({
+        name: parsed.data.name,
+        email,
+        passwordHash,
+        role: "reader",
+        emailVerified: false,
+        isActive: true,
+        tokenVersion: 0,
+      });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
+        return res.status(409).json({
+          error: { code: "EMAIL_EXISTS", message: "البريد الإلكتروني مسجل بالفعل. جرّبي تسجيل الدخول أو إعادة إرسال رابط التحقق." },
+        });
+      }
+      throw error;
+    }
 
     let emailSent = true;
     try {
@@ -107,18 +116,16 @@ authRouter.post("/login", async (req, res, next) => {
 
     if (!user.emailVerified) {
       return res.status(403).json({
-        error: {
-          code: "EMAIL_NOT_VERIFIED",
-          message: "لازم تأكدي بريدك الإلكتروني قبل تسجيل الدخول.",
-        },
+        error: { code: "EMAIL_NOT_VERIFIED", message: "لازم تأكدي بريدك الإلكتروني قبل تسجيل الدخول." },
       });
     }
 
-    const token = createAccessToken({ id: user.id, role: user.role });
+    const token = createAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
     return res.json({
       data: {
         user: publicUser({ id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: user.emailVerified }),
         accessToken: token,
+        expiresIn: env.JWT_EXPIRES_IN,
       },
     });
   } catch (error) {
@@ -132,11 +139,7 @@ authRouter.get("/me", requireAuth, async (req: AuthRequest, res, next) => {
     if (!user || !user.isActive || !user.emailVerified) {
       return res.status(401).json({ error: { code: "USER_UNAVAILABLE", message: "الحساب غير متاح أو البريد غير مؤكد." } });
     }
-    return res.json({
-      data: {
-        user: publicUser({ id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: user.emailVerified }),
-      },
-    });
+    return res.json({ data: { user: publicUser({ id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: user.emailVerified }) } });
   } catch (error) {
     next(error);
   }
