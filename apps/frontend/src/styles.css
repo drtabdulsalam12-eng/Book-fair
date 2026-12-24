@@ -527,3 +527,13 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Email verification state */
+.verification-view { text-align: center; padding: 12px 0 4px; }
+.verification-symbol { width: 54px; height: 54px; margin: 0 auto 20px; display: grid; place-items: center; border: 1px solid #e8e2d9; border-radius: 50%; color: #765a43; font: 600 24px Manrope, sans-serif; }
+.verification-view h2 { margin: 9px 0 8px; color: #292720; font-size: 25px; }
+.verification-address { margin: 20px 0 12px; padding: 13px 12px; border: 1px solid #e8e2d9; border-radius: 5px; color: #765a43; font-size: 13px; overflow-wrap: anywhere; }
+.verification-hint { margin: 0 0 18px; color: #8a847a; font-size: 12px; line-height: 1.9; }
+.text-button { display: block; margin: 15px auto 0; padding: 7px 10px; border: 0; background: transparent; color: #765a43; font: 600 12px Cairo, sans-serif; cursor: pointer; }
+.text-button:hover { text-decoration: underline; }
+.primary-button:disabled { opacity: .65; cursor: wait; }

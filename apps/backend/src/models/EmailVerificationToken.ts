@@ -1,4 +1,3 @@
-
 import mongoose, { Schema, type Document } from "mongoose";
 
 export interface IEmailVerificationToken extends Document {
@@ -8,33 +7,21 @@ export interface IEmailVerificationToken extends Document {
   createdAt: Date;
 }
 
-const EmailVerificationTokenSchema =
-  new Schema<IEmailVerificationToken>(
-    {
-      userId: {
-        type: Schema.Types.ObjectId,
-        required: true,
-        ref: "User",
-        unique: true,
-      },
-      tokenHash: {
-        type: String,
-        required: true,
-      },
-      expiresAt: {
-        type: Date,
-        required: true,
-      },
+const EmailVerificationTokenSchema = new Schema<IEmailVerificationToken>(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      required: true,
+      ref: "User",
+      unique: true,
     },
-    {
-      timestamps: { createdAt: true, updatedAt: false },
-    }
-  );
-
-EmailVerificationTokenSchema.index(
-  { expiresAt: 1 },
-  { expireAfterSeconds: 0 }
+    tokenHash: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
 );
+
+EmailVerificationTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const EmailVerificationToken =
   mongoose.models.EmailVerificationToken ||
