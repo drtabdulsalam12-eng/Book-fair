@@ -1,12 +1,14 @@
 
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import mongoose from "mongoose";
 import PasswordResetToken from "../models/PasswordResetToken.js";
 import { env } from "../config/env.js";
 import { sendPasswordCodeEmail } from "./email.service.js";
 
 const CODE_LIFETIME_MS = 2 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
-const MAX_ATTEMPTS = 5;
+
+export const PASSWORD_CODE_MAX_ATTEMPTS = 5;
 
 function hashCode(code: string): string {
   return createHmac("sha256", env.JWT_SECRET)
@@ -15,7 +17,9 @@ function hashCode(code: string): string {
 }
 
 function generateCode(): string {
-  return randomInt(0, 1_000_000).toString().padStart(6, "0");
+  return randomInt(0, 1_000_000)
+    .toString()
+    .padStart(6, "0");
 }
 
 export async function issuePasswordResetCode(
@@ -60,12 +64,15 @@ export async function issuePasswordResetCode(
   }
 }
 
-export async function verifyAndConsumePasswordResetCode(
+export async function validatePasswordResetCode(
   userId: string,
   code: string
-): Promise<boolean> {
+): Promise<{
+  challengeId: mongoose.Types.ObjectId;
+  codeHash: string;
+} | null> {
   if (!/^\d{6}$/.test(code)) {
-    return false;
+    return null;
   }
 
   const now = new Date();
@@ -74,49 +81,38 @@ export async function verifyAndConsumePasswordResetCode(
     userId,
     expiresAt: { $gt: now },
     usedAt: null,
-    attempts: { $lt: MAX_ATTEMPTS },
+    attempts: { $lt: PASSWORD_CODE_MAX_ATTEMPTS },
   }).select("+codeHash");
 
   if (!token) {
-    return false;
+    return null;
   }
 
   const submittedHash = Buffer.from(hashCode(code), "hex");
   const storedHash = Buffer.from(token.codeHash, "hex");
 
-  if (
-    submittedHash.length !== storedHash.length ||
-    !timingSafeEqual(submittedHash, storedHash)
-  ) {
+  const isValid =
+    submittedHash.length === storedHash.length &&
+    timingSafeEqual(submittedHash, storedHash);
+
+  if (!isValid) {
     await PasswordResetToken.updateOne(
       {
         _id: token._id,
-        attempts: token.attempts,
         usedAt: null,
-        expiresAt: { $gt: now },
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: PASSWORD_CODE_MAX_ATTEMPTS },
       },
       {
         $inc: { attempts: 1 },
       }
     );
 
-    return false;
+    return null;
   }
 
-  const consumed = await PasswordResetToken.findOneAndUpdate(
-    {
-      _id: token._id,
-      attempts: token.attempts,
-      usedAt: null,
-      expiresAt: { $gt: now },
-    },
-    {
-      $set: { usedAt: now },
-    },
-    {
-      new: true,
-    }
-  );
-
-  return Boolean(consumed);
+  return {
+    challengeId: token._id,
+    codeHash: token.codeHash,
+  };
 }

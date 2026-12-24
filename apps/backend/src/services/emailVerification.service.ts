@@ -6,10 +6,10 @@ const TOKEN_LIFETIME_MS = 2 * 60 * 1000;
 
 export async function issueEmailVerification(userId: string, email: string): Promise<void> {
   const rawToken = randomBytes(32).toString("hex");
-  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const tokenHash = hashVerificationToken(rawToken);
 
   await EmailVerificationToken.findOneAndDelete({ userId });
-  await EmailVerificationToken.create({
+  const tokenDocument = await EmailVerificationToken.create({
     userId,
     tokenHash,
     expiresAt: new Date(Date.now() + TOKEN_LIFETIME_MS),
@@ -18,7 +18,7 @@ export async function issueEmailVerification(userId: string, email: string): Pro
   try {
     await sendVerificationEmail(email, rawToken);
   } catch (error) {
-    await EmailVerificationToken.findOneAndDelete({ userId });
+    await EmailVerificationToken.deleteOne({ _id: tokenDocument._id });
     throw error;
   }
 }
