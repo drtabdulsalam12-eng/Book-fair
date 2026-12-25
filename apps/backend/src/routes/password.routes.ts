@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { User } from "../models/User.js";
 import { EmailVerificationToken } from "../models/EmailVerificationToken.js";
-import { Book, CartEntry, Comment, EmployeeInvite, Follow, Notification, Order, Post, ShelfEntry } from "../models/Workspace.js";
+import { Book, CartEntry, Comment, EmployeeInvite, Follow, Notification, Order, Post, Publisher, ShelfEntry } from "../models/Workspace.js";
 import PasswordResetToken from "../models/PasswordResetToken.js";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth.js";
 import { issuePasswordResetCode, validatePasswordResetCode, PASSWORD_CODE_MAX_ATTEMPTS } from "../services/passwordReset.service.js";
@@ -150,6 +150,7 @@ passwordRouter.post("/delete-account/request-code", requireAuth, async (req: Aut
     if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "أدخلي كلمة المرور الحالية." } });
     const user = await User.findById(req.auth?.userId).select("+passwordHash");
     if (!user || !user.isActive || !user.emailVerified) return res.status(401).json({ error: { code: "USER_UNAVAILABLE", message: "الحساب غير متاح." } });
+    if (await Publisher.exists({ ownerId: user._id })) return res.status(409).json({ error: { code: "PUBLISHER_APPLICATION_EXISTS", message: "أغلقي طلب دار النشر أو انقلي ملكيته قبل حذف الحساب." } });
     if (!["reader", "author", "publisher_employee"].includes(user.role)) {
       return res.status(403).json({ error: { code: "ACCOUNT_ROLE_RESTRICTED", message: "حساب مالك المنصة أو مالك دار النشر يحتاج نقل الملكية أو إجراء إداري قبل إغلاقه." } });
     }
@@ -170,6 +171,7 @@ passwordRouter.post("/delete-account/confirm", requireAuth, async (req: AuthRequ
     if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "أدخلي كلمة المرور والكود واكتبي DELETE للتأكيد." } });
     const user = await User.findById(req.auth?.userId).select("+passwordHash");
     if (!user || !user.isActive || !user.emailVerified) return res.status(401).json({ error: { code: "USER_UNAVAILABLE", message: "الحساب غير متاح." } });
+    if (await Publisher.exists({ ownerId: user._id })) return res.status(409).json({ error: { code: "PUBLISHER_APPLICATION_EXISTS", message: "أغلقي طلب دار النشر أو انقلي ملكيته قبل حذف الحساب." } });
     if (!["reader", "author", "publisher_employee"].includes(user.role)) {
       return res.status(403).json({ error: { code: "ACCOUNT_ROLE_RESTRICTED", message: "لا يمكن حذف هذا النوع من الحسابات قبل معالجة ملكية أو إدارة الجهة المرتبطة به." } });
     }
