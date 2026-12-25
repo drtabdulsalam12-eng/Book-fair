@@ -32,7 +32,7 @@ async function request(path: string, body?: unknown, token?: string): Promise<Ap
   return result;
 }
 function localRead<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
-const roleName = (role: string) => role === "author" ? "كاتب" : "قارئ";
+const roleName = (role: string) => ({ reader: "قارئ", author: "كاتب", publisher_owner: "مالك دار نشر", publisher_employee: "عامل نشر", owner: "مالك المنصة" }[role] ?? role);
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("register");
@@ -51,7 +51,7 @@ export default function App() {
   useEffect(() => {
     const token = sessionStorage.getItem(TOKEN);
     const verify = new URLSearchParams(location.search).get("token");
-    if (verify) {
+    if (verify && location.pathname !== "/accept-invite") {
       request("/verify-email", { token: verify }).then(r => { setMode("login"); notify(r.message ?? "تم تأكيد البريد.", true); }).catch(e => notify(e.message)).finally(() => history.replaceState({}, document.title, location.pathname));
     }
     if (token) request("/me", undefined, token).then(r => { if (r.data?.user) { setUser(r.data.user); setMode("account"); setPage("home"); } }).catch(() => { sessionStorage.removeItem(TOKEN); notify("انتهت الجلسة. سجّلي الدخول مرة تانية."); });
