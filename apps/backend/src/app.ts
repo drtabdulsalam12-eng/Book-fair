@@ -13,7 +13,7 @@ export const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_ORIGIN }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "12mb" }));
 
 // Authentication
 app.use("/api/v1/auth", authRouter);
