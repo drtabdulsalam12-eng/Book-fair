@@ -10,10 +10,13 @@
     "dev:backend": "npm run dev --workspace @bookverse/backend",
     "dev:frontend": "npm run dev --workspace @bookverse/frontend",
     "build": "npm run build --workspace @bookverse/backend && npm run build --workspace @bookverse/frontend",
+    "test": "npm test --workspace @bookverse/backend",
+    "format": "prettier --print-width 110 --write \"apps/*/src/**/*.{ts,tsx}\"",
     "typecheck": "npm run typecheck --workspace @bookverse/backend && npm run typecheck --workspace @bookverse/frontend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "prettier": "^3.10.3",
     "typescript": "^5.7.3"
   },
   "engines": {

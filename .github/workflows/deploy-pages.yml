@@ -3,6 +3,7 @@ name: Deploy BOOKVERSE to GitHub Pages
 on:
   push:
     branches:
+      - main
       - feature/publisher-community-orders
   workflow_dispatch:
 
@@ -30,7 +31,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build frontend
         run: npm run build --workspace @bookverse/frontend
         env:

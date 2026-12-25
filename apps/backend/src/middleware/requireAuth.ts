@@ -13,24 +13,20 @@ type AccessTokenPayload = jwt.JwtPayload & {
   ver: number;
 };
 
-export async function requireAuth(
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   const header = req.header("authorization");
   const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : "";
 
   if (!token) {
     res.status(401).json({
-      error: { code: "UNAUTHORIZED", message: "سجّلي الدخول للمتابعة." },
+      error: { code: "UNAUTHORIZED", message: "سجّل الدخول للمتابعة." },
     });
     return;
   }
 
   let payload: AccessTokenPayload;
   try {
-    payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
+    payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] }) as AccessTokenPayload;
     if (
       typeof payload.sub !== "string" ||
       typeof payload.role !== "string" ||
@@ -40,7 +36,7 @@ export async function requireAuth(
     }
   } catch {
     res.status(401).json({
-      error: { code: "INVALID_TOKEN", message: "انتهت صلاحية الجلسة. سجّلي الدخول مرة تانية." },
+      error: { code: "INVALID_TOKEN", message: "انتهت صلاحية الجلسة. سجّل الدخول مرة تانية." },
     });
     return;
   }
@@ -55,7 +51,7 @@ export async function requireAuth(
       user.tokenVersion !== payload.ver
     ) {
       res.status(401).json({
-        error: { code: "SESSION_REVOKED", message: "انتهت صلاحية الجلسة. سجّلي الدخول مرة تانية." },
+        error: { code: "SESSION_REVOKED", message: "انتهت صلاحية الجلسة. سجّل الدخول مرة تانية." },
       });
       return;
     }

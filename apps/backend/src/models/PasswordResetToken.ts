@@ -8,7 +8,7 @@ const passwordResetTokenSchema = new Schema(
     attempts: { type: Number, default: 0, min: 0, required: true },
     usedAt: { type: Date, default: null },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
 
 passwordResetTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
@@ -16,7 +16,6 @@ passwordResetTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export type PasswordResetTokenDocument = InferSchemaType<typeof passwordResetTokenSchema>;
 
 const PasswordResetToken =
-  mongoose.models.PasswordResetToken ||
-  mongoose.model("PasswordResetToken", passwordResetTokenSchema);
+  mongoose.models.PasswordResetToken || mongoose.model("PasswordResetToken", passwordResetTokenSchema);
 
 export default PasswordResetToken;

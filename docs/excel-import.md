@@ -1,6 +1,6 @@
 # BOOKVERSE Excel Import
 
-The publisher book importer reads workbook rows directly with the `xlsx` parser. It does not call an external AI service and does not generate book records from model output.
+The publisher book importer reads workbook rows directly with `read-excel-file` (`.xlsx` only). It does not call an external AI service and does not generate book records from model output.
 
 ## Required columns
 
