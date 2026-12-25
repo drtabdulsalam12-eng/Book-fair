@@ -11,8 +11,6 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default("30m"),
   RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().optional().default(""),
-  GEMINI_API_KEY: z.string().optional().default(""),
-  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
 });
 
 export const env = envSchema.parse(process.env);
