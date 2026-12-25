@@ -4,6 +4,8 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { User } from "../models/User.js";
+import { EmailVerificationToken } from "../models/EmailVerificationToken.js";
+import { Book, CartEntry, Comment, EmployeeInvite, Follow, Notification, Order, Post, ShelfEntry } from "../models/Workspace.js";
 import PasswordResetToken from "../models/PasswordResetToken.js";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth.js";
 import { issuePasswordResetCode, validatePasswordResetCode, PASSWORD_CODE_MAX_ATTEMPTS } from "../services/passwordReset.service.js";
@@ -133,6 +135,113 @@ passwordRouter.post("/change-password/request-code", requireAuth, async (req: Au
     if (error instanceof Error && error.message === "PASSWORD_CODE_COOLDOWN") {
       return res.status(429).json({ error: { code: "PASSWORD_CODE_COOLDOWN", message: "انتظري دقيقة قبل طلب كود جديد." } });
     }
+    next(error);
+  }
+});
+
+
+const deleteAccountRequestSchema = z.object({ currentPassword: z.string().min(1).max(72) });
+const deleteAccountConfirmSchema = z.object({ currentPassword: z.string().min(1).max(72), code: z.string().regex(/^\d{6}$/), confirmation: z.literal("DELETE") });
+
+passwordRouter.post("/delete-account/request-code", requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const parsed = deleteAccountRequestSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "أدخلي كلمة المرور الحالية." } });
+    const user = await User.findById(req.auth?.userId).select("+passwordHash");
+    if (!user || !user.isActive || !user.emailVerified) return res.status(401).json({ error: { code: "USER_UNAVAILABLE", message: "الحساب غير متاح." } });
+    if (!["reader", "author", "publisher_employee"].includes(user.role)) {
+      return res.status(403).json({ error: { code: "ACCOUNT_ROLE_RESTRICTED", message: "حساب مالك المنصة أو مالك دار النشر يحتاج نقل الملكية أو إجراء إداري قبل إغلاقه." } });
+    }
+    if (!(await bcrypt.compare(parsed.data.currentPassword, user.passwordHash))) {
+      return res.status(401).json({ error: { code: "INVALID_CURRENT_PASSWORD", message: "كلمة المرور الحالية غير صحيحة." } });
+    }
+    await issuePasswordResetCode(user.id, user.email);
+    return res.json({ message: "تم إرسال كود تأكيد حذف الحساب إلى بريدك الإلكتروني. صلاحيته دقيقتان." });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_CODE_COOLDOWN") return res.status(429).json({ error: { code: "PASSWORD_CODE_COOLDOWN", message: "انتظري دقيقة قبل طلب كود جديد." } });
+    next(error);
+  }
+});
+
+passwordRouter.post("/delete-account/confirm", requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const parsed = deleteAccountConfirmSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "أدخلي كلمة المرور والكود واكتبي DELETE للتأكيد." } });
+    const user = await User.findById(req.auth?.userId).select("+passwordHash");
+    if (!user || !user.isActive || !user.emailVerified) return res.status(401).json({ error: { code: "USER_UNAVAILABLE", message: "الحساب غير متاح." } });
+    if (!["reader", "author", "publisher_employee"].includes(user.role)) {
+      return res.status(403).json({ error: { code: "ACCOUNT_ROLE_RESTRICTED", message: "لا يمكن حذف هذا النوع من الحسابات قبل معالجة ملكية أو إدارة الجهة المرتبطة به." } });
+    }
+    if (!(await bcrypt.compare(parsed.data.currentPassword, user.passwordHash))) {
+      return res.status(401).json({ error: { code: "INVALID_CURRENT_PASSWORD", message: "كلمة المرور الحالية غير صحيحة." } });
+    }
+    const pendingOrder = await Order.exists({ buyerId: user._id, status: { $nin: ["received", "cancelled"] } });
+    if (pendingOrder) return res.status(409).json({ error: { code: "PENDING_ORDERS", message: "لا يمكن إغلاق الحساب قبل اكتمال الطلبات الحالية أو إلغائها." } });
+    const challenge = await validatePasswordResetCode(user.id, parsed.data.code);
+    if (!challenge) return res.status(400).json(invalidCodeResponse);
+
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const now = new Date();
+        const consumed = await PasswordResetToken.findOneAndUpdate(
+          { _id: challenge.challengeId, userId: user._id, codeHash: challenge.codeHash, expiresAt: { $gt: now }, usedAt: null, attempts: { $lt: PASSWORD_CODE_MAX_ATTEMPTS } },
+          { $set: { usedAt: now } },
+          { new: true, session }
+        );
+        if (!consumed) throw new Error("DELETE_ACCOUNT_CODE_USED");
+
+        const authoredPosts = await Post.find({ authorId: user._id }).select("_id").session(session);
+        const postIds = authoredPosts.map(post => post._id);
+        const commentIds = new Set<string>();
+        const initialComments = await Comment.find({ $or: [{ authorId: user._id }, { postId: { $in: postIds } }] }).select("_id").session(session);
+        for (const comment of initialComments) commentIds.add(String(comment._id));
+        let frontier = [...commentIds];
+        while (frontier.length) {
+          const children = await Comment.find({ parentId: { $in: frontier } }).select("_id").session(session);
+          frontier = [];
+          for (const child of children) {
+            const id = String(child._id);
+            if (!commentIds.has(id)) { commentIds.add(id); frontier.push(child._id as unknown as string); }
+          }
+        }
+        if (commentIds.size) await Comment.deleteMany({ _id: { $in: [...commentIds] } }, { session });
+        await Post.deleteMany({ authorId: user._id }, { session });
+        await Post.updateMany({}, { $pull: { likes: user._id, saves: user._id } }, { session });
+        await Follow.deleteMany({ $or: [{ followerId: user._id }, { targetUserId: user._id }] }, { session });
+        await ShelfEntry.deleteMany({ userId: user._id }, { session });
+        await CartEntry.deleteMany({ userId: user._id }, { session });
+        await Notification.deleteMany({ recipientId: user._id }, { session });
+        await EmailVerificationToken.deleteMany({ userId: user._id }, { session });
+        await EmployeeInvite.deleteMany({ email: user.email }, { session });
+        await Book.updateMany({ authorId: user._id }, { $set: { authorId: null } }, { session });
+        await Order.updateMany({ buyerId: user._id }, { $set: { buyerNote: "" } }, { session });
+
+        const anonymized = await User.updateOne(
+          { _id: user._id, isActive: true, tokenVersion: req.auth!.tokenVersion },
+          {
+            $set: {
+              name: "حساب محذوف",
+              email: "deleted-" + user.id + "-" + crypto.randomBytes(8).toString("hex") + "@deleted.bookverse.invalid",
+              passwordHash: crypto.randomBytes(48).toString("hex"),
+              isActive: false,
+              emailVerified: false,
+              publisherPermissions: [],
+            },
+            $unset: { authorProfile: 1, publisherId: 1 },
+            $inc: { tokenVersion: 1 },
+          },
+          { session }
+        );
+        if (anonymized.modifiedCount !== 1) throw new Error("DELETE_ACCOUNT_USER_UPDATE_FAILED");
+        await PasswordResetToken.deleteMany({ userId: user._id }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+    return res.json({ message: "تم إغلاق الحساب وإزالة بيانات الملف الشخصي والمحتوى المرتبط به. تم الاحتفاظ بسجلات الطلبات بعد إخفاء بيانات الحساب." });
+  } catch (error) {
+    if (error instanceof Error && error.message === "DELETE_ACCOUNT_CODE_USED") return res.status(400).json(invalidCodeResponse);
     next(error);
   }
 });
