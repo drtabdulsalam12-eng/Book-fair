@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
@@ -196,13 +197,13 @@ passwordRouter.post("/delete-account/confirm", requireAuth, async (req: AuthRequ
         const commentIds = new Set<string>();
         const initialComments = await Comment.find({ $or: [{ authorId: user._id }, { postId: { $in: postIds } }] }).select("_id").session(session);
         for (const comment of initialComments) commentIds.add(String(comment._id));
-        let frontier = [...commentIds];
+        let frontier = [...commentIds].map(id => new mongoose.Types.ObjectId(id));
         while (frontier.length) {
           const children = await Comment.find({ parentId: { $in: frontier } }).select("_id").session(session);
           frontier = [];
           for (const child of children) {
             const id = String(child._id);
-            if (!commentIds.has(id)) { commentIds.add(id); frontier.push(child._id as unknown as string); }
+            if (!commentIds.has(id)) { commentIds.add(id); frontier.push(child._id); }
           }
         }
         if (commentIds.size) await Comment.deleteMany({ _id: { $in: [...commentIds] } }, { session });
