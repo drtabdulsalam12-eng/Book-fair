@@ -6,7 +6,7 @@ import Workspace, { InviteAcceptance } from "./Workspace";
 type Role = "reader" | "author";
 type User = { id: string; name: string; email: string; role: string; emailVerified: boolean; authorProfile?: { penName?: string; bio?: string; genres?: string[] } };
 type ApiResult = { data?: { user?: User; accessToken?: string; emailSent?: boolean }; message?: string; error?: { message?: string } };
-type Mode = "login" | "register" | "forgot" | "reset";
+type Mode = "login" | "register" | "forgot" | "reset" | "account";
 type Page = "home" | "shelves" | "community" | "security" | "workspace";
 type Status = "reading" | "want" | "done";
 type Book = { id: number; title: string; author: string; publisher: string; category: string; color: string; status: Status };
