@@ -19,12 +19,6 @@ app.use(express.json({ limit: "12mb" }));
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/auth", emailVerificationRouter);
 
-// Publisher, community, shelf and order workspace
-app.use("/api/v1", workspaceRouter);
-
-// Password reset and change
-app.use("/api/v1/auth", passwordRouter);
-
 // Health check
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({
@@ -33,6 +27,12 @@ app.get("/api/v1/health", (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Publisher, community, shelf and order workspace
+app.use("/api/v1", workspaceRouter);
+
+// Password reset and change
+app.use("/api/v1/auth", passwordRouter);
 
 // Not found
 app.use((_req, res) => {
