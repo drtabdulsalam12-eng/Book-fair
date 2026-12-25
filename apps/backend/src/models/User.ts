@@ -12,6 +12,8 @@ const userSchema = new Schema({
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ["reader", "author", "publisher_owner", "publisher_employee", "owner"], default: "reader", required: true },
   authorProfile: { type: authorProfileSchema, default: undefined },
+  publisherId: { type: Schema.Types.ObjectId, ref: "Publisher", default: undefined },
+  publisherPermissions: { type: [String], default: [] },
   emailVerified: { type: Boolean, default: false, required: true },
   isActive: { type: Boolean, default: true, required: true },
   tokenVersion: { type: Number, default: 0, min: 0, required: true },
