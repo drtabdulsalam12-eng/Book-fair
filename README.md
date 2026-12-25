@@ -65,7 +65,7 @@ All workspace routes except employee invitation acceptance require a valid beare
 ## Security and production notes
 - Access tokens expire after 30 minutes. Email verification links and password verification codes are single-use and time-limited.
 - Employee invitation tokens are stored hashed and expire after 48 hours.
-- Publisher document fields currently accept secure document URLs; this repository does **not** yet include a managed file-upload/storage provider. Do not use public, guessable links for identity or business documents.
+- Publisher document fields currently accept URL references only; files are not uploaded to or protected by a managed storage provider. Do not submit sensitive documents through public or guessable links.
 - Owner provisioning is intentionally not exposed as a public API. Configure the platform Owner account through a secure operational process.
 - The order flow records fulfillment and receipt confirmation; it does not integrate an online payment gateway or third-party delivery provider.
 - Before production launch, configure managed document storage, review the dependency audit, add automated API/database integration tests, and validate deployment secrets and email deliverability.
