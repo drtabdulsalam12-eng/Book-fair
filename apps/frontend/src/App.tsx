@@ -11,7 +11,8 @@ type Page = "home" | "shelves" | "community" | "security" | "workspace" | "order
 type Status = "reading" | "want" | "done";
 type Book = { id: number; title: string; author: string; publisher: string; category: string; color: string; status: Status };
 type Post = { id: string; author: string; role: Role; kind: string; title: string; body: string; book?: string; likes: number; liked: boolean; comments: { id: string; author: string; body: string }[]; date: number };
-const API = "/api/v1/auth";
+const API_ORIGIN = ((import.meta as any).env?.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const API = `${API_ORIGIN}/api/v1/auth`;
 const TOKEN = "bookverse_access_token";
 const seedBooks: Book[] = [
   { id: 1, title: "عالم صوفي", author: "جوستاين غاردر", publisher: "دار المدى", category: "فلسفة", color: "sand", status: "reading" },
