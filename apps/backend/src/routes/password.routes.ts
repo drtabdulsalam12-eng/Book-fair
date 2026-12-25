@@ -224,7 +224,7 @@ passwordRouter.post("/delete-account/confirm", requireAuth, async (req: AuthRequ
             $set: {
               name: "حساب محذوف",
               email: "deleted-" + user.id + "-" + randomBytes(8).toString("hex") + "@deleted.bookverse.invalid",
-              passwordHash: crypto.randomBytes(48).toString("hex"),
+              passwordHash: randomBytes(48).toString("hex"),
               isActive: false,
               emailVerified: false,
               publisherPermissions: [],
