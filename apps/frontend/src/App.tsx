@@ -32,7 +32,7 @@ async function request(path: string, body?: unknown, token?: string): Promise<Ap
   return result;
 }
 function localRead<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
-const roleName = (role: string) => ({ reader: "قارئ", author: "كاتب", publisher_owner: "مالك دار نشر", publisher_employee: "عامل نشر", owner: "مالك المنصة" }[role] ?? role);
+const roleName = (role: string) => (({ reader: "قارئ", author: "كاتب", publisher_owner: "مالك دار نشر", publisher_employee: "عامل نشر", owner: "مالك المنصة" } as Record<string, string>)[role] ?? role);
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("register");
