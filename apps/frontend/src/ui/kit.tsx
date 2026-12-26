@@ -361,3 +361,6 @@ export function Qr({ value }: { value: string }) {
   }, [value]);
   return src ? <img className="qr" src={src} alt={tr("رمز QR", "QR code")} /> : <div className="qr" />;
 }
+
+export const Avatar = ({ name, src }: { name: string; src?: string }) =>
+  src ? <img className="avatar" src={src} alt="" /> : <span className="avatar" aria-hidden="true">{name.slice(0, 1)}</span>;

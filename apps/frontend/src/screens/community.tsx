@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { go, useAction, useApp, useData, type BookView } from "../lib/app";
 import { booth, hallName, num, tr, when } from "../lib/i18n";
 import { Icon } from "../ui/icons";
-import { Area, Back, BookRow, Empty, Field, Select, Sheet, Skeleton, Tabs, Title } from "../ui/kit";
+import { Area, Avatar, Back, BookRow, Cover, Empty, Field, Select, Sheet, Skeleton, Tabs, Title } from "../ui/kit";
 
 const kindName = (k: string) =>
   k === "author" ? tr("كاتب", "Author") : k === "publisher" ? tr("دار نشر", "Publisher") : tr("قارئ", "Reader");
@@ -23,9 +23,7 @@ export function PostCard({ post }: { post: any }) {
   return (
     <article className="post">
       <header>
-        <span className="avatar" aria-hidden="true">
-          {post.author.name.slice(0, 1)}
-        </span>
+        <Avatar name={post.author.name} src={post.author.avatar} />
         <a href={profile(post.author)}>{post.author.name}</a>
         <small>
           {kindName(post.author.kind)}، {when(post.createdAt)}
@@ -34,25 +32,32 @@ export function PostCard({ post }: { post: any }) {
       <p>{post.text}</p>
       {post.quote && <blockquote>{post.quote}</blockquote>}
       {post.book && (
-        <p>
-          <a href={`#/book/${post.book.id}`}>«{post.book.title}»</a>
-        </p>
+        <a className="postbook" href={`#/book/${post.book.id}`}>
+          <Cover book={post.book} />
+          <span>«{post.book.title}»</span>
+        </a>
       )}
       <footer>
-        <button aria-pressed={post.liked} onClick={() => act(`/posts/${post.id}/like`)}>
-          {tr("إعجاب", "Like")} {num(post.likes)}
+        <button aria-label={tr("إعجاب", "Like")} title={tr("إعجاب", "Like")} aria-pressed={post.liked} onClick={() => act(`/posts/${post.id}/like`)}>
+          <Icon name="heart" filled={post.liked} /> {num(post.likes)}
         </button>
-        <a href={`#/post/${post.id}`}>
-          {tr("ردود", "Replies")} {num(post.comments)}
+        <a aria-label={tr("ردود", "Replies")} title={tr("ردود", "Replies")} href={`#/post/${post.id}`}>
+          <Icon name="chat" /> {num(post.comments)}
         </a>
-        <button aria-pressed={post.saved} onClick={() => act(`/posts/${post.id}/save`)}>
-          {post.saved ? tr("محفوظ", "Saved") : tr("حفظ", "Save")}
+        <button aria-label={tr("حفظ", "Save")} title={tr("حفظ", "Save")} aria-pressed={post.saved} onClick={() => act(`/posts/${post.id}/save`)}>
+          <Icon name="save" filled={post.saved} />
         </button>
-        <button onClick={share}>{tr("نسخ الرابط", "Copy link")}</button>
-        {me && !post.mine && <button onClick={() => setReport(true)}>{tr("إبلاغ", "Report")}</button>}
+        <button aria-label={tr("نسخ الرابط", "Copy link")} title={tr("نسخ الرابط", "Copy link")} onClick={share}>
+          <Icon name="link" />
+        </button>
+        {me && !post.mine && (
+          <button aria-label={tr("إبلاغ", "Report")} title={tr("إبلاغ", "Report")} onClick={() => setReport(true)}>
+            <Icon name="flag" />
+          </button>
+        )}
         {post.mine && (
-          <button onClick={() => run(() => api("DELETE", `/posts/${post.id}`), tr("اتحذف.", "Deleted."))}>
-            {tr("حذف", "Delete")}
+          <button aria-label={tr("حذف", "Delete")} title={tr("حذف", "Delete")} onClick={() => run(() => api("DELETE", `/posts/${post.id}`), tr("اتحذف.", "Deleted."))}>
+            <Icon name="trash" />
           </button>
         )}
       </footer>
@@ -100,6 +105,19 @@ export function Community() {
   return (
     <main>
       <Title>{tr("المجتمع", "Community")}</Title>
+      {(me?.isAuthor || (me && ["publisher_owner", "publisher_staff"].includes(me.role) && (me.role === "publisher_owner" || me.permissions.includes("posts" as never)))) && (
+      <button
+        className="btn"
+        onClick={() => (me ? setWriting(true) : go("/login"))}
+      >
+        <Icon name="plus" /> {tr("منشور جديد", "New post")}
+      </button>
+      )}
+      {(me?.role === "publisher_owner" || (me?.role === "publisher_staff" && me.permissions.includes("posts" as never))) && (
+        <a className="btn ghost" href="#/house/event">
+          {tr("إضافة فعالية", "Add event")}
+        </a>
+      )}
       <Tabs
         tabs={[
           ["posts", tr("المنشورات", "Posts")],
@@ -199,15 +217,6 @@ export function Community() {
         ) : (
           <p className="muted">{tr("مفيش مؤلفين مسجلين لسه.", "No authors yet.")}</p>
         ))}
-      {(me?.isAuthor || (me && ["publisher_owner", "publisher_staff"].includes(me.role) && (me.role === "publisher_owner" || me.permissions.includes("posts" as never)))) && (
-      <button
-        className="fab"
-        aria-label={tr("منشور جديد", "New post")}
-        onClick={() => (me ? setWriting(true) : go("/login"))}
-      >
-        <Icon name="plus" />
-      </button>
-      )}
       {writing && <Compose onClose={() => setWriting(false)} />}
     </main>
   );

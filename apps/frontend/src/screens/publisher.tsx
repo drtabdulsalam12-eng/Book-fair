@@ -186,10 +186,10 @@ function HouseSwitch() {
   return (
     <div className="chips">
       {["books", "import", "availability"].some((x) => can(me!, x)) && (
-        <a className="chip" href="#/house/catalogue">{tr("المنتجات", "Products")}</a>
+        <a className="chip" href="#/house/catalogue" aria-current={location.hash.startsWith("#/house/catalogue") ? "page" : undefined}>{tr("المنتجات", "Products")}</a>
       )}
       {can(me!, "orders") && (
-        <a className="chip" href="#/house/orders">{tr("الطلبات", "Orders")}</a>
+        <a className="chip" href="#/house/orders" aria-current={location.hash.startsWith("#/house/orders") ? "page" : undefined}>{tr("الطلبات", "Orders")}</a>
       )}
     </div>
   );
@@ -266,6 +266,7 @@ export function Catalogue() {
                   {b.available ? tr("متوفر", "In stock") : tr("نفد", "Out")}
                 </button>
               )}
+              {can(me!, "availability") && <Stock book={b} />}
               {can(me!, "books") && (
                 <a className="btn ghost small" href={`#/house/book/${b.id}`}>
                   {tr("تعديل", "Edit")}
@@ -829,6 +830,7 @@ export function Team() {
     boothId: "",
     permissions: ["orders", "availability"],
   });
+  const [tab, setTab] = useState("list");
   const [code, setCode] = useState("");
   const { busy, run } = useAction();
   const { toast } = useApp();
@@ -844,10 +846,29 @@ export function Team() {
       >
         {tr("العاملين وصلاحياتهم", "Staff and permissions")}
       </Title>
-      {staff?.map((s) => (
-        <div className="box" key={s.id}>
-          <h3>{s.name}</h3>
-          <small>{s.email}</small>
+      <Tabs
+        tabs={[
+          ["list", tr("العاملين", "Staff"), staff?.length],
+          ["invite", tr("دعوة عامل", "Invite")],
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "list" && staff?.map((s) => (
+        <details className="box" key={s.id}>
+          <summary>
+            <b>{s.name}</b> {s.jobTitle && <small>({s.jobTitle})</small>}
+            <br />
+            <small>{s.email}</small>
+          </summary>
+          <label>
+            {tr("المسمى الوظيفي (اختياري)", "Job title (optional)")}
+            <input
+              defaultValue={s.jobTitle}
+              maxLength={60}
+              onBlur={(e) => e.target.value !== (s.jobTitle ?? "") && run(() => api("PATCH", `/house/staff/${s.id}`, { jobTitle: e.target.value }), tr("اتحفظ.", "Saved."))}
+            />
+          </label>
           <Chips
             options={options}
             selected={s.permissions}
@@ -863,10 +884,11 @@ export function Team() {
           >
             {tr("إزالة من الدار", "Remove")}
           </button>
-        </div>
+        </details>
       ))}
-      {staff && !staff.length && <p className="muted">{tr("مفيش عاملين لسه.", "No staff yet.")}</p>}
-      <h2>{tr("دعوة عامل", "Invite staff")}</h2>
+      {tab === "list" && staff && !staff.length && <p className="muted">{tr("مفيش عاملين لسه.", "No staff yet.")}</p>}
+      {tab === "invite" && (
+        <>
       <Select
         label={tr("الفرع", "Booth")}
         value={form.boothId}
@@ -903,6 +925,8 @@ export function Team() {
             {tr("نسخ", "Copy")}
           </button>
         </div>
+      )}
+        </>
       )}
     </main>
   );
@@ -1019,5 +1043,40 @@ export function EventForm() {
         {tr("إرسال للموافقة", "Send for approval")}
       </button>
     </main>
+  );
+}
+
+function Stock({ book }: { book: { id: string; title: string; stock?: number } }) {
+  const { data } = useData<Record<string, { at: number; qty: number }[]>>("/house/sales");
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const { busy, run } = useAction();
+  const sales = data?.[book.id] ?? [];
+  const sold = sales.reduce((n, s) => n + s.qty, 0);
+  return (
+    <>
+      <button className="chip" onClick={() => setOpen(true)}>
+        {book.stock === undefined ? tr("حدّد الكمية", "Set stock") : tr(`باقي ${num(Math.max(0, book.stock - sold))}`, `${Math.max(0, book.stock - sold)} left`)}
+      </button>
+      {open && (
+        <Sheet title={book.title} onClose={() => setOpen(false)}>
+          <p>{tr(`اتباع ${num(sold)} نسخة`, `${sold} sold`)}</p>
+          {sales.map((s, i) => (
+            <div className="line" key={i}>
+              <span>{when(s.at)}</span>
+              <b>{num(s.qty)}</b>
+            </div>
+          ))}
+          <Field label={tr("إجمالي النسخ اللي جبتها المعرض", "Copies brought to the fair")} type="number" min={0} value={value} onChange={setValue} />
+          <button
+            className="btn"
+            disabled={busy || value === ""}
+            onClick={() => run(() => api("PUT", `/house/books/${book.id}/stock`, { stock: Number(value) }), tr("اتحفظت.", "Saved."))}
+          >
+            {tr("حفظ", "Save")}
+          </button>
+        </Sheet>
+      )}
+    </>
   );
 }

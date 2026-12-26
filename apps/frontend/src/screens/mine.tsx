@@ -1,3 +1,4 @@
+import { permissionNames } from "./auth";
 import { useEffect, useMemo, useState } from "react";
 import { distance } from "../../../backend/src/core/map";
 import type { Hall } from "../../../backend/src/core/types";
@@ -21,8 +22,7 @@ import {
   Tabs,
   Title,
   toggle,
-  Toggle,
-} from "../ui/kit";
+  Toggle, Avatar } from "../ui/kit";
 import { Heart } from "./fair";
 import { PostCard } from "./community";
 
@@ -786,6 +786,21 @@ export function Settings() {
   return (
     <main>
       <Title note={me?.name}>{tr("الإعدادات", "Settings")}</Title>
+      {me && (me.role === "publisher_owner" || me.role === "publisher_staff" || me.isAuthor) && <Photo />}
+      {me?.role === "publisher_staff" && (
+        <>
+          <h2>{tr("صلاحياتك", "Your permissions")}</h2>
+          {me.permissions.length ? (
+            me.permissions.map((p) => (
+              <p key={p} className="line">
+                {permissionNames()[p]}
+              </p>
+            ))
+          ) : (
+            <p className="muted">{tr("صاحب الدار لسه ما حددش صلاحيات.", "No permissions yet.")}</p>
+          )}
+        </>
+      )}
       {house && (
         <>
           <h2>{tr("دار النشر", "Publisher")}</h2>
@@ -929,6 +944,12 @@ export function Accessibility() {
       <Title note={tr("تتطبّق على التطبيق كله على هذا الجهاز.", "Applies to the whole app on this device.")}>
         {tr("إمكانية الوصول", "Accessibility")}
       </Title>
+      <Toggle
+        label={tr("وضع ذوي الهمم", "Accessibility mode")}
+        note={tr("خط وأزرار أكبر، تباين أعلى، وردود المساعد بصوت", "Larger text and buttons, high contrast, spoken answers")}
+        checked={a.voice && a.simple && a.size >= 2}
+        onChange={(on) => save({ ...a, size: on ? 2 : 1, voice: on, simple: on, contrast: on, stepFree: on })}
+      />
       <label>{tr("حجم الخط", "Text size")}</label>
       <div className="chips">
         {[0, 1, 2, 3].map((n) => (
@@ -960,5 +981,34 @@ export function Accessibility() {
         <small>{tr("زر «اسمع الإرشاد» في الخريطة يقرأ الاتجاهات بصوت.", "The map can read directions aloud.")}</small>
       </p>
     </main>
+  );
+}
+
+function Photo() {
+  const { me } = useApp();
+  const { data } = useData<{ image: string }>("/me/avatar");
+  const { busy, run } = useAction();
+  const pick = (file?: File) =>
+    file &&
+    run(async () => {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 192;
+      const side = Math.min(bitmap.width, bitmap.height);
+      canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 192, 192);
+      await api("PUT", "/me/avatar", { image: canvas.toDataURL("image/jpeg", 0.8) });
+    }, tr("الصورة اتحفظت.", "Photo saved."));
+  return (
+    <div className="box flex">
+      <Avatar name={me!.name} src={data?.image} />
+      {me!.role === "publisher_staff" ? (
+        <span className="grow">{tr("بتظهر بصورة دار النشر.", "You appear with the publisher's photo.")}</span>
+      ) : (
+        <label className="grow">
+          {tr("صورة الحساب", "Account photo")}
+          <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+      )}
+    </div>
   );
 }

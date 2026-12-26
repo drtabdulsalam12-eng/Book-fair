@@ -384,7 +384,7 @@ route("POST", "/house/invites", "user", async (c) => {
 route("GET", "/house/staff", "user", async (c) => {
   const p = await house(c, "owner");
   const staff = await c.store.find<User>("users", { publisherId: p.id, role: "publisher_staff" });
-  return staff.map(({ id, name, email, permissions, boothId }) => ({ id, name, email, permissions, boothId }));
+  return staff.map(({ id, name, email, permissions, boothId, jobTitle }) => ({ id, name, email, permissions, boothId, jobTitle }));
 });
 async function staffMember(c: Ctx, publisherId: string) {
   const user = await c.store.get<User>("users", c.params.id);
@@ -393,8 +393,11 @@ async function staffMember(c: Ctx, publisherId: string) {
 route("PATCH", "/house/staff/:id", "user", async (c) => {
   const p = await house(c, "owner");
   const user = await staffMember(c, p.id);
-  const data = input(c, z.object({ permissions }));
-  await c.store.update("users", user.id, data);
+  const data = input(c, z.object({ permissions: permissions.optional(), jobTitle: optional(60) }));
+  await c.store.update("users", user.id, {
+    ...(data.permissions && { permissions: data.permissions }),
+    ...(data.jobTitle !== undefined && { jobTitle: data.jobTitle }),
+  });
   return {};
 });
 route("DELETE", "/house/staff/:id", "user", async (c) => {
@@ -486,3 +489,40 @@ route("GET", "/house/stats", "user", async (c) => {
 });
 
 export { houseTeam };
+
+const image = z.string().max(80_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/);
+
+/** Publisher logo or author photo. Staff always appear with their publisher's logo. */
+route("PUT", "/me/avatar", "user", async (c) => {
+  const user = me(c);
+  const data = input(c, z.object({ image }));
+  if (user.role === "publisher_owner") await c.store.update("publishers", (await house(c, "owner")).id, { logo: data.image });
+  else if (user.isAuthor) await c.store.update("users", user.id, { avatar: data.image });
+  else fail(403, "الصورة للكتّاب ودور النشر.", "Photos are for authors and publishers.");
+  return {};
+});
+
+route("GET", "/me/avatar", "user", async (c) => {
+  const user = me(c);
+  if (user.publisherId) return { image: (await c.store.get<{ id: string; logo?: string }>("publishers", user.publisherId))?.logo ?? "" };
+  return { image: (await c.store.get<{ id: string; avatar?: string }>("users", user.id))?.avatar ?? "" };
+});
+
+/** Stock and sales per book. A copy counts as sold once the order is handed over. */
+route("GET", "/house/sales", "user", async (c) => {
+  const p = await house(c, "availability");
+  const orders = await c.store.find<{ id: string; publisherId: string; status: string; createdAt: number; items: { bookId: string; qty: number }[] }>("orders", { publisherId: p.id });
+  const sales: Record<string, { at: number; qty: number }[]> = {};
+  for (const o of orders)
+    if (o.status === "delivered" || o.status === "received")
+      for (const i of o.items) (sales[i.bookId] ??= []).push({ at: o.createdAt, qty: i.qty });
+  return sales;
+});
+
+route("PUT", "/house/books/:id/stock", "user", async (c) => {
+  const p = await house(c, "availability");
+  const book = await c.store.get<{ id: string; publisherId: string }>("books", c.params.id);
+  if (!book || book.publisherId !== p.id) return notFound();
+  await c.store.update("books", book.id, input(c, z.object({ stock: z.number().int().min(0).max(100000) })));
+  return {};
+});

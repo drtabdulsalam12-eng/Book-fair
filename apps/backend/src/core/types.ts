@@ -25,6 +25,8 @@ export const LANGUAGES = [
 ] as const;
 
 export type User = {
+  avatar?: string;
+  jobTitle?: string;
   id: string;
   name: string;
   email: string;
@@ -46,6 +48,7 @@ export type User = {
 
 export type Booth = { id: string; name: string; hall: string; code: string };
 export type Publisher = {
+  logo?: string;
   id: string;
   ownerId: string;
   name: string;
@@ -66,6 +69,7 @@ export type HallBooth = { code: string; row: number; col: number };
 export type Hall = { id: string; version: number; booths: HallBooth[]; draft: HallBooth[] };
 
 export type Book = {
+  stock?: number;
   id: string;
   publisherId: string;
   title: string;

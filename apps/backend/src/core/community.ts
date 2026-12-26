@@ -8,21 +8,21 @@ import { normalize, randomHex } from "./util.js";
 async function byline(c: Ctx, userId: string, publisherId: string) {
   if (publisherId) {
     const p = await c.store.get<Publisher>("publishers", publisherId);
-    return { id: publisherId, name: p?.name ?? "", kind: "publisher" };
+    return { id: publisherId, name: p?.name ?? "", kind: "publisher", avatar: p?.logo };
   }
   const user = await c.store.get<User>("users", userId);
-  return { id: userId, name: user ? user.penName || user.name : "", kind: user?.isAuthor ? "author" : "reader" };
+  return { id: userId, name: user ? user.penName || user.name : "", kind: user?.isAuthor ? "author" : "reader", avatar: user?.avatar };
 }
 
 async function postView(c: Ctx, post: Post) {
   const likes = await c.store.find<{ id: string; userId: string }>("likes", { postId: post.id });
   const saves = await c.store.find<{ id: string; userId: string }>("saves", { postId: post.id });
   const comments = await c.store.find<Comment>("comments", { postId: post.id, hidden: false });
-  const book = post.bookId ? await c.store.get<{ id: string; title: string }>("books", post.bookId) : null;
+  const book = post.bookId ? await c.store.get<{ id: string; title: string; author: string; category: string }>("books", post.bookId) : null;
   return {
     ...post,
     author: await byline(c, post.userId, post.publisherId),
-    book: book && { id: book.id, title: book.title },
+    book: book && { id: book.id, title: book.title, author: book.author, category: book.category },
     likes: likes.length,
     comments: comments.length,
     liked: likes.some((l) => l.userId === c.user?.id),
@@ -38,8 +38,10 @@ async function visiblePost(c: Ctx, id: string) {
 
 route("GET", "/posts", "public", async (c) => {
   const posts = await c.store.find<Post>("posts", { hidden: false });
+  const writers = new Set((await c.store.find<User>("users", { isAuthor: true })).map((u) => u.id));
   return Promise.all(
     posts
+      .filter((p) => p.publisherId || writers.has(p.userId))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 60)
       .map((p) => postView(c, p)),

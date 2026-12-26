@@ -25,6 +25,15 @@ export function Assistant() {
           .filter(([, v]) => v)
           .map(([k, v]) => [k, String(v)]),
       );
+      if (JSON.parse(localStorage.getItem("bv.access") ?? "{}").voice && "speechSynthesis" in window) {
+        const say = new SpeechSynthesisUtterance(
+          answer.count
+            ? tr(`لقيت ${answer.count} كتب. `, `Found ${answer.count} books. `) + answer.books.slice(0, 3).map((b: { title: string }) => b.title).join("، ")
+            : tr("مفيش كتب بالمواصفات دي.", "No matching books."),
+        );
+        say.lang = lang === "ar" ? "ar-EG" : "en-GB";
+        speechSynthesis.speak(say);
+      }
       history = [...history, { question, count: answer.count, books: answer.books, query: String(params) }].slice(-10);
       setTurns(history);
       setText("");

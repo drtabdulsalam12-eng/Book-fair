@@ -170,3 +170,12 @@ blockquote { margin: .6rem 0; padding: .3rem .9rem; border-inline-start: 3px sol
 }
 .shelfgrid a { align-self: stretch; }
 .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; flex: 1 0 auto; padding-inline: .6rem; }
+.chip[aria-current="page"] { background: var(--brown); color: #fbf5e8; }
+img.avatar { object-fit: cover; }
+.postbook { display: flex; gap: .8rem; align-items: center; text-decoration: none; margin-block: .5rem; }
+.postbook .cover { width: 5.5rem; padding: .4rem; }
+.postbook .cover small { display: none; } .postbook .cover b { font-size: .8rem; }
+.post footer button, .post footer a { display: inline-flex; gap: .3rem; align-items: center; min-height: 2.4rem; }
+summary { cursor: pointer; }
+.row { flex-wrap: wrap; } .row > .grow { min-width: 12rem; }
+.postbook .cover b { font-size: .65rem; line-height: 1.5; }

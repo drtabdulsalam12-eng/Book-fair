@@ -1,5 +1,9 @@
 const paths: Record<string, string> = {
   house: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
+  save: "M7 4h10v16l-5-4-5 4V4Z",
+  link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
+  flag: "M5 21V4h12l-2 4 2 4H5",
+  trash: "M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13",
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14",
   shelf: "M4 4v16h16M8 8v9m4-13v13m4-8v8",
   chat: "M4 5h16v11H9l-5 4V5Z",
