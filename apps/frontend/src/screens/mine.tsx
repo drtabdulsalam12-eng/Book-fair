@@ -776,7 +776,7 @@ export function Settings() {
   const logout = () =>
     run(async () => {
       await api("POST", "/auth/logout").catch(() => {});
-      sessionStorage.removeItem("bv.guest");
+      sessionStorage.removeItem("bv.entered");
       setToken("");
       setMe(null);
       go("/login");

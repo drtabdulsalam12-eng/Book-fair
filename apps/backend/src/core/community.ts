@@ -73,6 +73,8 @@ route("POST", "/posts", "user", async (c) => {
     c,
     z.object({ text: text(2000), quote: optional(600), bookId: optional(40), asPublisher: z.boolean().default(false) }),
   );
+  if (!data.asPublisher && !user.isAuthor)
+    fail(403, "النشر للكتّاب ودور النشر بس.", "Only authors and publishers can post.");
   const publisherId = data.asPublisher ? (await house(c, "posts")).id : "";
   if (data.bookId && !(await c.store.get("books", data.bookId))) notFound();
   if (data.quote && !data.bookId) fail(400, "اختار الكتاب اللي منه الاقتباس.", "Choose the book you are quoting.");

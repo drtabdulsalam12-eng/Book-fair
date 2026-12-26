@@ -184,6 +184,12 @@ route("POST", "/admin/assign", "admin", async (c) => {
   return {};
 });
 
+route("GET", "/admin/users", "admin", async (c) =>
+  (await c.store.find<{ id: string; name: string; email: string; role: string; isAuthor: boolean }>("users")).map(
+    ({ id, name, email, role, isAuthor }) => ({ id, name, email, role: isAuthor ? "author" : role }),
+  ),
+);
+
 route("GET", "/admin/publishers", "admin", async (c) =>
   (await c.store.find<Publisher>("publishers", { status: "approved" })).map(({ id, name, booths }) => ({
     id,

@@ -115,7 +115,8 @@ test("community: like, save, reply, author quote", async () => {
   await w.call("POST", "/house/import", { rows: sheet, commit: true }, owner);
   const [book] = await w.call("GET", "/books");
   const reader = await w.account("r@t.eg");
-  const post = await w.call("POST", "/posts", { text: "قريته", quote: "سطر", bookId: book.id }, reader);
+  const post = await w.call("POST", "/posts", { text: "قريته", quote: "سطر", bookId: book.id, asPublisher: true }, owner);
+  await assert.rejects(w.call("POST", "/posts", { text: "x" }, reader));
   await w.call("POST", "/posts", { text: "من الدار", asPublisher: true }, owner);
   await w.call("PUT", `/posts/${post.id}/like`, {}, owner);
   await w.call("PUT", `/posts/${post.id}/save`, {}, reader);

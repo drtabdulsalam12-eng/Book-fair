@@ -50,21 +50,32 @@ import { Skeleton } from "./ui/kit";
 
 function Nav({ me, path }: { me: Me | null; path: string }) {
   const house = me?.role === "publisher_owner" || me?.role === "publisher_staff";
-  const uploads = me?.role === "publisher_owner" || me?.permissions.some((p) => ["books", "import", "availability"].includes(p));
+  const owner = me?.role === "publisher_owner";
+  const can = (p: string) => owner || me?.permissions.includes(p as never);
   const home = ["/", "house", tr("الرئيسية", "Home")];
-  const map = ["/map", "map", tr("الخريطة", "Map")];
   const community = ["/community", "people", tr("المجتمع", "Community")];
   const settings = ["/settings", "gear", tr("الإعدادات", "Settings")];
+  const ai = (to: string) => [to, "chat", "AI"];
+  const products = can("books") || can("import") || can("availability") ? "/house/catalogue" : can("orders") ? "/house/orders" : "";
   const items = !me
-    ? [home, ["/search", "search", tr("البحث", "Search")], map]
-    : house
-      ? [home, community, uploads && ["/house/catalogue", "plus", tr("رفع الكتب", "Upload")], settings]
-      : [home, map, ["/shelves", "shelf", tr("رفوفي", "Shelves")], community, settings];
+    ? [home, ["/search", "search", tr("البحث", "Search")], ["/map", "map", tr("الخريطة", "Map")]]
+    : me.role === "admin"
+      ? [["/admin", "chart", tr("الإدارة", "Admin")], ai("/assistant"), settings]
+      : house
+        ? [
+            home,
+            community,
+            products && [products, "orders", tr("المنتجات والطلبات", "Products")],
+            ai(can("books") ? "/house/assistant" : "/assistant"),
+            settings,
+            owner && ["/house/team", "people", tr("الموظفين", "Staff")],
+          ]
+        : [home, community, ["/shelves", "shelf", tr("رفوفي", "Shelves")], ai("/assistant"), settings];
   const current = (to: string) =>
     to === "/"
       ? path === "/" || path.startsWith("/book/") || (Boolean(me) && path === "/search")
-      : to === "/house/catalogue"
-        ? path.startsWith("/house/catalogue") || path.startsWith("/house/book") || path === "/house/import"
+      : to === "/house/catalogue" || to === "/house/orders"
+        ? path.startsWith("/house/orders") || path.startsWith("/house/catalogue") || path.startsWith("/house/book") || path === "/house/import"
         : path.startsWith(to);
   return (
     <nav className="nav" aria-label={tr("التنقل", "Navigation")}>
@@ -130,15 +141,15 @@ export default function App() {
   const signedIn = (screen: ReactNode) => (me ? screen : <Login />);
   const staff = (screen: ReactNode) => signedIn(<HouseGate>{screen}</HouseGate>);
 
-  const guest = sessionStorage.getItem("bv.guest") === "1";
+  const entered = sessionStorage.getItem("bv.entered") === "1";
   const open = ["login", "join", "signup", "verify", "forgot", "staff", "privacy", "accessibility"];
-  const gate = !me && !guest && !open.includes(first ?? "");
+  const gate = !entered && !open.includes(first ?? "");
 
   const screen = (): ReactNode => {
     if (gate) return <Login />;
     switch (first ?? "") {
       case "":
-        return <Home />;
+        return me?.role === "admin" ? <Admin section={undefined} /> : <Home />;
       case "search":
         return <SearchScreen query={query} spot={spot} />;
       case "book":

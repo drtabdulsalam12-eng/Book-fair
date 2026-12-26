@@ -151,7 +151,7 @@ async function seed(d: Deps) {
     text: "حفل توقيع «ليل القاهرة الطويل» في دار حروف. أشوفكم هناك.",
     bookId: id("ليل القاهرة الطويل"),
   });
-  await call("POST", "/posts", reader, {
+  await call("POST", "/posts", author, {
     text: "خلّصت «ما قبل السؤال» في قعدة واحدة. قصير وبيفتح أسئلة كتير.",
     bookId: id("ما قبل السؤال"),
   });

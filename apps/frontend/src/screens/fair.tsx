@@ -16,7 +16,7 @@ import {
 } from "../lib/i18n";
 import { HallMap, meters } from "../ui/hallmap";
 import { Icon } from "../ui/icons";
-import { Back, BookRow, Cover, Empty, Plate, Problem, Score, Sheet, Skeleton, Title } from "../ui/kit";
+import { Back, BookRow, Cover, Empty, Plate, Problem, Score, Select, Sheet, Skeleton, Title } from "../ui/kit";
 
 export function Heart({ bookId }: { bookId: string }) {
   const { me } = useApp();
@@ -88,6 +88,16 @@ const PAGE_RANGES: [string, string, string][] = [
   ["250-", "أكتر من ٢٥٠", "Over 250"],
 ];
 
+const CategorySelect = ({ value, onChange }: { value: string; onChange(v: string): void }) => (
+  <Select
+    label={tr("التصنيف", "Category")}
+    value={value}
+    onChange={onChange}
+    options={categoryOptions()}
+    empty={tr("كل التصنيفات", "All categories")}
+  />
+);
+
 export function Home() {
   const { me } = useApp();
   const [q, setQ] = useState("");
@@ -127,10 +137,10 @@ export function Home() {
             />
           </div>
         </form>
+        <CategorySelect value="" onChange={(v) => v && go(`/search?category=${v}`)} />
         <div className="chips">
           {(
             [
-              ["category", tr("التصنيف", "Category")],
               ["pages", tr("عدد الصفحات", "Pages")],
               ["language", tr("اللغة", "Language")],
             ] as const
@@ -180,6 +190,9 @@ export function Home() {
 
         {me && (
         <div className="actions">
+          <a className="btn ghost" href="#/map">
+            {tr("الخريطة", "Map")}
+          </a>
           <a className="btn ghost" href="#/events">
             {tr("الفعاليات", "Events")}
           </a>
@@ -188,9 +201,6 @@ export function Home() {
           </a>
           <a className="btn ghost" href="#/scan">
             {tr("امسح غلاف", "Scan a cover")}
-          </a>
-          <a className="btn ghost" href="#/assistant">
-            {tr("اسأل المساعد", "Assistant")}
           </a>
         </div>
         )}
@@ -261,6 +271,7 @@ export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Sp
           </form>
         }
       />
+      <CategorySelect value={query.get("category") ?? ""} onChange={(v) => set("category", v)} />
       <div className="chips">
         {chips.map(([key, text]) => (
           <button key={key} className="chip" onClick={() => set(key, "")}>

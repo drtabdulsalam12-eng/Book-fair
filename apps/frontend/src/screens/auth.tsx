@@ -35,18 +35,11 @@ function Form({ onSubmit, children }: { onSubmit(): void; children: ReactNode })
 function useSignIn() {
   const { setMe } = useApp();
   return (result: { token?: string; user?: Me; verify?: string }, next = "/") => {
+    sessionStorage.setItem("bv.entered", "1");
     if (result.verify) return go(`/verify?email=${encodeURIComponent(result.verify)}&next=${encodeURIComponent(next)}`);
     setToken(result.token!);
     setMe(result.user!);
-    go(
-      result.user!.role === "publisher_staff" && next === "/"
-        ? "/house/orders"
-        : result.user!.role === "publisher_owner" && next === "/"
-          ? "/house"
-          : result.user!.role === "admin"
-            ? "/admin"
-            : next,
-    );
+    go(result.user!.role === "admin" && next === "/" ? "/admin" : next);
   };
 }
 
@@ -55,7 +48,12 @@ export function Login() {
   const [password, setPassword] = useState("");
   const signIn = useSignIn();
   const { busy, run } = useAction();
-  const { refresh } = useApp();
+  const { me, setMe, refresh } = useApp();
+  const resume = () => {
+    sessionStorage.setItem("bv.entered", "1");
+    refresh();
+    go("/");
+  };
   const demo = (email: string) =>
     run(async () => {
       const { DEMO_PASSWORD } = await import("../lib/demo");
@@ -73,6 +71,11 @@ export function Login() {
       </div>
       <h1 className="brand">BOOKVERSE</h1>
       <p>{tr("ابحث عن كتابك، واعرف طريقك إليه داخل المعرض.", "Find your book and your way to it at the fair.")}</p>
+      {me && (
+        <button className="btn" onClick={resume}>
+          {tr(`كمّل باسم ${me.name}`, `Continue as ${me.name}`)}
+        </button>
+      )}
       <Form onSubmit={() => run(async () => signIn(await api("POST", "/auth/login", { login, password })))}>
         <Field
           label={tr("البريد أو رقم الموبايل", "Email or mobile")}
@@ -101,7 +104,9 @@ export function Login() {
       </a>
       <p className="center">
         <a className="link" href="#/" onClick={() => {
-          sessionStorage.setItem("bv.guest", "1");
+          setToken("");
+          setMe(null);
+          sessionStorage.setItem("bv.entered", "1");
           refresh();
         }}>
           {tr("الدخول كزائر", "Continue as guest")}

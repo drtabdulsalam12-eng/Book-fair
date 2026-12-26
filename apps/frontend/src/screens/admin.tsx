@@ -7,6 +7,7 @@ import { HallMap } from "../ui/hallmap";
 import { Field, Problem, Select, Skeleton, Title } from "../ui/kit";
 
 const sections = () => [
+  ["users", tr("الحسابات", "Accounts")],
   ["publishers", tr("مراجعة الدور", "Publishers")],
   ["authors", tr("طلبات الكتّاب", "Authors")],
   ["maps", tr("الخرائط", "Maps")],
@@ -39,7 +40,8 @@ export function Admin({ section = "publishers" }: { section?: string }) {
             {size[id] ? ` (${num(size[id])})` : ""}
           </a>
         ))}
-        <a href="#/">{tr("عرض التطبيق", "View the app")}</a>
+        <a href="#/assistant">AI</a>
+        <a href="#/settings">{tr("الإعدادات", "Settings")}</a>
         <button
           onClick={async () => {
             await api("POST", "/auth/logout").catch(() => {});
@@ -55,6 +57,8 @@ export function Admin({ section = "publishers" }: { section?: string }) {
         <Title>{sections().find((s) => s[0] === section)?.[1]}</Title>
         {queue.error ? (
           <Problem message={queue.error} />
+        ) : section === "users" ? (
+          <Accounts />
         ) : section === "maps" ? (
           <Maps requests={queue.data?.booths ?? []} />
         ) : section === "stats" ? (
@@ -106,6 +110,23 @@ function FileLink({ id, name }: { id: string; name: string }) {
     >
       {name} ({tr("تحميل", "download")})
     </button>
+  );
+}
+
+function Accounts() {
+  const { data } = useData<{ id: string; name: string; email: string; role: string }[]>("/admin/users");
+  return (
+    <>
+      {data?.map((u) => (
+        <div key={u.id} className="line">
+          <span>
+            <b>{u.name}</b>
+            <small>{u.email}</small>
+          </span>
+          <small>{u.role}</small>
+        </div>
+      ))}
+    </>
   );
 }
 

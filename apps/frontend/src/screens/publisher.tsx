@@ -181,6 +181,20 @@ const missingName: Record<string, [string, string]> = {
   translator: ["المترجم", "translator"],
 };
 
+function HouseSwitch() {
+  const { me } = useApp();
+  return (
+    <div className="chips">
+      {["books", "import", "availability"].some((x) => can(me!, x)) && (
+        <a className="chip" href="#/house/catalogue">{tr("المنتجات", "Products")}</a>
+      )}
+      {can(me!, "orders") && (
+        <a className="chip" href="#/house/orders">{tr("الطلبات", "Orders")}</a>
+      )}
+    </div>
+  );
+}
+
 export function Catalogue() {
   const { me } = useApp();
   const { data, error } = useData<Book[]>("/house/books");
@@ -196,6 +210,7 @@ export function Catalogue() {
     <>
       <HouseHeader note={data ? tr(`${num(data.length)} كتاب في الكتالوج`, `${data.length} books`) : ""} />
       <main>
+      <HouseSwitch />
         <h1>{tr("الكتالوج", "Catalogue")}</h1>
         <div className="actions">
           {can(me!, "books") && (
@@ -638,6 +653,7 @@ export function HouseOrders() {
     <>
       <HouseHeader note={tr("طلبات القرّاء", "Reader reservations")} />
       <main>
+      <HouseSwitch />
         <h1>{tr("الطلبات", "Orders")}</h1>
         <Tabs
           tabs={[

@@ -199,6 +199,7 @@ export function Community() {
         ) : (
           <p className="muted">{tr("مفيش مؤلفين مسجلين لسه.", "No authors yet.")}</p>
         ))}
+      {(me?.isAuthor || (me && ["publisher_owner", "publisher_staff"].includes(me.role) && (me.role === "publisher_owner" || me.permissions.includes("posts" as never)))) && (
       <button
         className="fab"
         aria-label={tr("منشور جديد", "New post")}
@@ -206,6 +207,7 @@ export function Community() {
       >
         <Icon name="plus" />
       </button>
+      )}
       {writing && <Compose onClose={() => setWriting(false)} />}
     </main>
   );
