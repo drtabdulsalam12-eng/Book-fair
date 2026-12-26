@@ -16,9 +16,13 @@ import {
 } from "../lib/i18n";
 import { HallMap, meters } from "../ui/hallmap";
 import { Icon } from "../ui/icons";
-import { Back, BookRow, Cover, Empty, Plate, Problem, Sheet, Skeleton, Title } from "../ui/kit";
+import { Back, BookRow, Cover, Empty, Plate, Problem, Score, Sheet, Skeleton, Title } from "../ui/kit";
 
 export function Heart({ bookId }: { bookId: string }) {
+  const { me } = useApp();
+  return me ? <HeartButton bookId={bookId} /> : null;
+}
+function HeartButton({ bookId }: { bookId: string }) {
   const { me } = useApp();
   const { data } = useData<{ bookId: string }[]>(me ? "/wishlist" : null);
   const { busy, run } = useAction();
@@ -52,6 +56,8 @@ export function TopBar() {
       <a className="brand" href="#/">
         BOOKVERSE
       </a>
+      {me ? (
+        <>
       <a className="iconbtn" href="#/wishlist" aria-label={tr("أمنياتي", "Wishlist")}>
         <Icon name="heart" />
       </a>
@@ -63,6 +69,12 @@ export function TopBar() {
         <Icon name="bell" />
         {unread > 0 && <span className="badge">{num(unread)}</span>}
       </a>
+        </>
+      ) : (
+        <a className="link" href="#/login">
+          {tr("تسجيل الدخول", "Sign in")}
+        </a>
+      )}
       <button className="iconbtn lang" onClick={switchLang} aria-label={tr("English", "العربية")}>
         {lang === "ar" ? "EN" : "ع"}
       </button>
@@ -76,20 +88,11 @@ const PAGE_RANGES: [string, string, string][] = [
   ["250-", "أكتر من ٢٥٠", "Over 250"],
 ];
 
-export function Home({ spot }: { spot: Spot }) {
+export function Home() {
+  const { me } = useApp();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"" | "category" | "pages" | "language">("");
   const books = useData<BookView[]>("/books");
-  const { data: publishers } = useData<any[]>("/publishers");
-  const { data: halls } = useData<Hall[]>("/halls");
-  const near = useMemo(() => {
-    if (!publishers || !halls) return [];
-    return publishers
-      .flatMap((p) => p.booths.map((b: any) => ({ p, b, d: distance(halls, spot, b) })))
-      .sort((a, b) => a.d - b.d)
-      .filter((row, i, all) => all.findIndex((x) => x.p.id === row.p.id) === i)
-      .slice(0, 4);
-  }, [publishers, halls, spot]);
   const options =
     filter === "category"
       ? categoryOptions()
@@ -105,7 +108,7 @@ export function Home({ spot }: { spot: Spot }) {
   return (
     <>
       <TopBar />
-      <main>
+      <main className="wide">
         <form
           role="search"
           onSubmit={(e) => {
@@ -119,7 +122,7 @@ export function Home({ spot }: { spot: Spot }) {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={tr("عنوان كتاب أو مؤلف أو دار نشر", "Title, author or publisher")}
+              placeholder={tr("اسم الكتاب أو المؤلف", "Book title or author")}
               aria-label={tr("ابحث", "Search")}
             />
           </div>
@@ -152,48 +155,30 @@ export function Home({ spot }: { spot: Spot }) {
           </div>
         )}
 
-        <h2>{tr("تصنيفات المعرض", "Fair categories")}</h2>
-        <nav className="spines">
-          {categoryOptions()
-            .slice(0, 7)
-            .map(([id, text], i) => (
-              <a key={id} className={`s${i}`} href={`#/search?category=${id}`}>
-                <span>{text}</span>
-              </a>
-            ))}
-        </nav>
-
-        <h2>{tr("قريب منك", "Near you")}</h2>
-        {near.map(({ p, b }) => (
-          <a key={p.id} className="line" href={`#/publisher/${p.id}`}>
-            <span>
-              <h3>{p.name}</h3>
-              <small>
-                {hallName(b.hall)} · {tr("جناح", "booth")} {b.code}
-              </small>
-            </span>
-            <small>{halls && meters(halls, spot, b)}</small>
-          </a>
-        ))}
-        {!spot && (
-          <p>
-            <a className="link" href="#/map">
-              {tr("حدّد مكانك على الخريطة لترتيب أدق", "Set your position on the map")}
-            </a>
-          </p>
-        )}
-
-        <h2>{tr("أحدث الكتب", "Latest books")}</h2>
+        <h2>{tr("وصل حديثاً", "New arrivals")}</h2>
         {books.loading ? (
           <Skeleton />
         ) : books.error ? (
           <Problem message={books.error} />
         ) : books.data?.length ? (
-          books.data.slice(0, 8).map((b) => <BookRow key={b.id} book={b} action={<Heart bookId={b.id} />} />)
+          <div className="shelfgrid">
+            {books.data.slice(0, 24).map((b) => (
+              <article key={b.id}>
+                <a href={`#/book/${b.id}`}>
+                  <Cover book={b} />
+                  <b>{b.title}</b>
+                  <span>{b.author}</span>
+                  <Score book={b} />
+                </a>
+                <Heart bookId={b.id} />
+              </article>
+            ))}
+          </div>
         ) : (
-          <p className="muted">{tr("لسه مفيش كتب من دور النشر.", "No books from publishers yet.")}</p>
+          <p className="muted">{tr("لسه مفيش كتب.", "No books yet.")}</p>
         )}
 
+        {me && (
         <div className="actions">
           <a className="btn ghost" href="#/events">
             {tr("الفعاليات", "Events")}
@@ -204,7 +189,11 @@ export function Home({ spot }: { spot: Spot }) {
           <a className="btn ghost" href="#/scan">
             {tr("امسح غلاف", "Scan a cover")}
           </a>
+          <a className="btn ghost" href="#/assistant">
+            {tr("اسأل المساعد", "Assistant")}
+          </a>
         </div>
+        )}
         <p className="center">
           <small>
             {tr(
@@ -219,6 +208,7 @@ export function Home({ spot }: { spot: Spot }) {
 }
 
 export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Spot }) {
+  const { me } = useApp();
   const [q, setQ] = useState(query.get("q") ?? "");
   useEffect(() => setQ(query.get("q") ?? ""), [query.get("q")]);
   const results = useData<BookView[]>(`/books?${query}`);
@@ -290,9 +280,11 @@ export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Sp
           title={tr("مفيش كتب بالمواصفات دي", "No books match")}
           note={tr("جرّب تغيّر البحث أو تشيل فلتر.", "Change the search or remove a filter.")}
         >
-          <a className="btn" href="#/assistant">
-            {tr("اسأل المساعد", "Ask the assistant")}
-          </a>
+          {me && (
+            <a className="btn" href="#/assistant">
+              {tr("اسأل المساعد", "Ask the assistant")}
+            </a>
+          )}
         </Empty>
       ) : (
         <>
@@ -309,9 +301,11 @@ export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Sp
           {list.map((b) => (
             <BookRow key={b.id} book={b} action={<Heart bookId={b.id} />} />
           ))}
-          <a className="btn ghost" href="#/assistant">
-            {tr("لم تجد ما تبحث عنه؟ اسأل المساعد", "Not found? Ask the assistant")}
-          </a>
+          {me && (
+            <a className="btn ghost" href="#/assistant">
+              {tr("مش لاقي الكتاب؟ اسأل المساعد", "Not found? Ask the assistant")}
+            </a>
+          )}
         </>
       )}
     </main>
@@ -340,7 +334,7 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
       </main>
     );
   const at = book.publisher?.booths[0];
-  const reader = me && me.role === "reader";
+  const reader = me?.role === "reader";
   return (
     <>
       <Back />
@@ -350,7 +344,10 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
           <div className="grow">
             <h1>{book.title}</h1>
             <p>{book.author}</p>
-            <a href={`#/publisher/${book.publisherId}`}>{book.publisher?.name}</a>
+            {me ? <a href={`#/publisher/${book.publisherId}`}>{book.publisher?.name}</a> : <span>{book.publisher?.name}</span>}
+            <p>
+              <Score book={book} />
+            </p>
           </div>
         </div>
         <dl className="facts">
@@ -404,8 +401,13 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
             </div>
           </div>
         )}
-        {book.hasPdf && (
-          <a className="btn ghost" href={me ? `#/read/${book.id}` : "#/login"}>
+        {!me && (
+          <a className="btn ghost" href="#/login">
+            {tr("سجّل الدخول علشان تحجز", "Sign in to reserve")}
+          </a>
+        )}
+        {me && book.hasPdf && (
+          <a className="btn ghost" href={`#/read/${book.id}`}>
             {tr("اقرأ داخل التطبيق", "Read in the app")}
           </a>
         )}
@@ -414,8 +416,8 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
             {tr("أضف إلى رفوفي", "Add to my shelves")}
           </button>
         )}
-        {book.available && (!me || reader) && (
-          <button className="btn ghost" onClick={() => (me ? setQty(1) : go("/login"))}>
+        {book.available && reader && (
+          <button className="btn ghost" onClick={() => setQty(1)}>
             {tr("احجز الكتاب", "Reserve")}
           </button>
         )}
@@ -607,7 +609,7 @@ export function MapScreen({ query }: { query: URLSearchParams }) {
               <small>{meters(halls, spot, { hall: hall.id, code: to })}</small>
             </div>
             {owner(to) && (
-              <a className="btn ghost small" href={`#/publisher/${owner(to).id}`}>
+              <a className="btn ghost small" href={me ? `#/publisher/${owner(to).id}` : `#/search?publisherId=${owner(to).id}`}>
                 {tr("الكتب", "Books")}
               </a>
             )}
@@ -694,7 +696,7 @@ export function PublisherScreen({ id }: { id: string }) {
         disabled={busy}
         onClick={() => (me ? run(() => api("PUT", `/follow/${p.id}`)) : go("/login"))}
       >
-        {p.following ? tr("متابَعة ✓", "Following ✓") : tr("متابعة", "Follow")} · {num(p.followers)}
+        {p.following ? tr("متابَعة", "Following") : tr("متابعة", "Follow")}، {num(p.followers)}
       </button>
       <div className="chips">
         <button className="chip" aria-pressed={by === "category"} onClick={() => setBy("category")}>

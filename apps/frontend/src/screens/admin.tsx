@@ -121,7 +121,7 @@ function Queue({ section, data }: { section: string; data: any }) {
             <Decision key={item.id} path={`/admin/publishers/${item.id}`}>
               <h2>{item.name}</h2>
               <p>
-                {item.owner} · {item.email} · {item.phone}
+                {item.owner}، {item.email}، {item.phone}
               </p>
               <p>{item.about}</p>
               {item.booths.map((b: any) => (
@@ -158,7 +158,7 @@ function Queue({ section, data }: { section: string; data: any }) {
             <Decision key={item.id} path={`/admin/events/${item.id}`}>
               <h2>{item.title}</h2>
               <p>
-                {item.publisher} · {item.speaker} · {item.date} {item.time} · {hallName(item.hall)}
+                {item.publisher}، {item.speaker}، {item.date} {item.time}، {hallName(item.hall)}
               </p>
               <p>{item.about}</p>
             </Decision>

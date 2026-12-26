@@ -907,7 +907,7 @@ export function Offers() {
           <span>
             <b>{num(o.percent)}٪</b>
             <small>
-              {o.bookIds.map(title).join("، ")} · {o.from} ← {o.to}
+              {o.bookIds.map(title).join("، ")}، {o.from} ← {o.to}
             </small>
           </span>
           <button className="link bad" onClick={() => run(() => api("DELETE", `/house/offers/${o.id}`))}>

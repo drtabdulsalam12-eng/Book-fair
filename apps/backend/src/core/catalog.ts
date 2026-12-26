@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fail, forbidden, input, me, notFound, route, text, type Ctx } from "./http.js";
-import { approvedHouses, bookView, discounts, publicBooks, track } from "./shared.js";
+import { approvedHouses, bookStats, bookView, discounts, publicBooks, track } from "./shared.js";
 import { defaultHalls } from "./map.js";
 import type { Book, Hall, Publisher, StoredFile, User } from "./types.js";
 import { normalize } from "./util.js";
@@ -32,10 +32,11 @@ export function matchBook(book: Book, publisher: Publisher, s: Search) {
 export async function searchBooks(c: Ctx, s: Search) {
   const { houses, books } = await publicBooks(c);
   const off = await discounts(c);
+  const stats = await bookStats(c);
   return books
     .filter((b) => matchBook(b, houses.get(b.publisherId)!, s))
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((b) => bookView(b, houses.get(b.publisherId), off.get(b.id)));
+    .map((b) => bookView(b, houses.get(b.publisherId), off.get(b.id), stats.get(b.id)));
 }
 
 export async function halls(c: Ctx) {
@@ -70,7 +71,7 @@ route("GET", "/books/:id", "public", async (c) => {
   const publisher = book && (await c.store.get<Publisher>("publishers", book.publisherId));
   if (!book || book.draft || publisher?.status !== "approved") return notFound();
   await track(c, "view", { bookId: book.id, publisherId: book.publisherId });
-  return bookView(book, publisher, (await discounts(c)).get(book.id));
+  return bookView(book, publisher, (await discounts(c)).get(book.id), (await bookStats(c)).get(book.id));
 });
 
 route("GET", "/publishers", "public", async (c) => {

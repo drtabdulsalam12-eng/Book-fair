@@ -59,7 +59,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
       setToken("");
       dispatchEvent(new Event("bv:signed-out"));
     }
-    throw new RequestError(message ?? tr("حصلت مشكلة من عندنا.", "Something went wrong."), result.status);
+    throw new RequestError(message ?? tr("الخدمة ما ردّتش، جرّب تاني.", "The service did not answer. Try again."), result.status);
   }
   if (cacheable) {
     try {

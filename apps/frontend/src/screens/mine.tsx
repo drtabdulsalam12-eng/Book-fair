@@ -3,7 +3,7 @@ import { distance } from "../../../backend/src/core/map";
 import type { Hall } from "../../../backend/src/core/types";
 import { api, setToken, upload } from "../lib/api";
 import { defaultAccess, go, useAction, useApp, useData, useStored, type BookView, type Spot } from "../lib/app";
-import { booth, categoryName, categoryOptions, lang, num, switchLang, tr, when } from "../lib/i18n";
+import { booth, categoryOptions, lang, num, switchLang, tr, when } from "../lib/i18n";
 import { meters } from "../ui/hallmap";
 import {
   Area,
@@ -213,7 +213,8 @@ export function SharedList({ code }: { code: string }) {
 
 export function Shelves() {
   const { data } = useData<any[]>("/shelves");
-  const { data: reading } = useData("/reading-map");
+  const { me } = useApp();
+  const { data: author } = useData<{ books: BookView[] }>(me?.isAuthor ? `/authors/${me.id}` : null);
   const [tab, setTab] = useState("reading");
   const [edit, setEdit] = useState<any>(null);
   const [rate, setRate] = useState<any>(null);
@@ -232,10 +233,21 @@ export function Shelves() {
           ["reading", tr("أقرأ الآن", "Reading"), count("reading")],
           ["done", tr("انتهيت منه", "Finished"), count("done")],
           ["bought", tr("اشتريتها", "Bought"), bought.length],
+          ...(me?.isAuthor
+            ? [["mine", tr("كتبي", "My books"), author?.books.length] as [string, string, number?]]
+            : []),
         ]}
         value={tab}
         onChange={setTab}
       />
+      {tab === "mine" &&
+        (!author ? (
+          <Skeleton />
+        ) : author.books.length ? (
+          author.books.map((b) => <BookRow key={b.id} book={b} />)
+        ) : (
+          <p className="muted">{tr("مفيش كتب باسمك لسه.", "No books under your name yet.")}</p>
+        ))}
       {!data ? (
         <Skeleton />
       ) : (
@@ -294,46 +306,11 @@ export function Shelves() {
           </div>
         ))
       )}
-      {data && !(tab === "bought" ? bought : rows).length && (
+      {data && tab !== "mine" && !(tab === "bought" ? bought : rows).length && (
         <Empty
           title={tr("الرف فاضي", "This shelf is empty")}
           note={tr("أضف كتاباً من صفحته.", "Add a book from its page.")}
         />
-      )}
-      {reading?.enabled && Object.keys(reading.counts).length > 0 && (
-        <section>
-          <h2>{tr("خريطة قراءتك", "Your reading map")}</h2>
-          {Object.entries(reading.counts as Record<string, number>)
-            .sort((a, b) => b[1] - a[1])
-            .map(([id, n]) => (
-              <div key={id} className="bar">
-                <span>
-                  <span>{categoryName(id)}</span>
-                  <span>{num(n)}</span>
-                </span>
-                <div className="progress">
-                  <i
-                    style={{
-                      width: `${(100 * n) / Math.max(...Object.values(reading.counts as Record<string, number>))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          {reading.next.map((pair: string) => {
-            const [from, to] = pair.split(">");
-            return (
-              <a key={pair} className="line" href={`#/search?category=${to}`}>
-                <span>
-                  {tr(
-                    `قرأت في ${categoryName(from)}؟ جرّب ${categoryName(to)}`,
-                    `You read ${categoryName(from)}; try ${categoryName(to)}`,
-                  )}
-                </span>
-              </a>
-            );
-          })}
-        </section>
       )}
       {edit && (
         <Sheet title={tr("حدّث تقدمك", "Your progress")} onClose={() => setEdit(null)}>
@@ -659,7 +636,7 @@ export function Tickets() {
           <h3>{tr("تذكرة دخول", "Entry ticket")}</h3>
           <p>
             {t.holder}
-            {t.date && ` · ${t.date}`}
+            {t.date && `، ${t.date}`}
           </p>
           <hr />
           {t.code && (
@@ -799,6 +776,7 @@ export function Settings() {
   const logout = () =>
     run(async () => {
       await api("POST", "/auth/logout").catch(() => {});
+      sessionStorage.removeItem("bv.guest");
       setToken("");
       setMe(null);
       go("/login");
@@ -811,6 +789,9 @@ export function Settings() {
       {house && (
         <>
           <h2>{tr("دار النشر", "Publisher")}</h2>
+          {(me!.role === "publisher_owner" || can("stats")) && link("/house", tr("إحصاءات الدار", "Publisher figures"))}
+          {can("orders") && link("/house/orders", tr("طلبات الحجز", "Reservations"))}
+          {can("books") && link("/house/assistant", tr("مساعد الدار", "Assistant"))}
           {can("import") && link("/house/import", tr("رفع ملف Excel للكتب", "Upload books from Excel"))}
           {me!.role === "publisher_owner" && link("/house/team", tr("العاملين وصلاحياتهم", "Staff and permissions"))}
           {me!.role === "publisher_owner" &&

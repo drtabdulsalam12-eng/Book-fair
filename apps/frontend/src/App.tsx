@@ -49,33 +49,22 @@ import { Icon } from "./ui/icons";
 import { Skeleton } from "./ui/kit";
 
 function Nav({ me, path }: { me: Me | null; path: string }) {
-  const can = (p: string) => me?.role === "publisher_owner" || me?.permissions.includes(p as never);
+  const house = me?.role === "publisher_owner" || me?.role === "publisher_staff";
+  const uploads = me?.role === "publisher_owner" || me?.permissions.some((p) => ["books", "import", "availability"].includes(p));
+  const home = ["/", "house", tr("الرئيسية", "Home")];
+  const map = ["/map", "map", tr("الخريطة", "Map")];
+  const community = ["/community", "people", tr("المجتمع", "Community")];
   const settings = ["/settings", "gear", tr("الإعدادات", "Settings")];
-  const items =
-    me?.role === "publisher_owner" || me?.role === "publisher_staff"
-      ? [
-          (me.role === "publisher_owner" || can("stats")) && ["/house", "chart", tr("لوحتي", "Dashboard")],
-          (can("books") || can("availability") || can("import")) && [
-            "/house/catalogue",
-            "shelf",
-            tr("الكتالوج", "Catalogue"),
-          ],
-          can("orders") && ["/house/orders", "orders", tr("الطلبات", "Orders")],
-          can("books") && ["/house/assistant", "chat", tr("المساعد", "Assistant")],
-          settings,
-        ]
-      : [
-          ["/", "map", tr("المعرض", "Fair")],
-          ["/shelves", "shelf", tr("رفوفي", "Shelves")],
-          ["/assistant", "chat", tr("المساعد", "Assistant")],
-          ["/community", "people", tr("المجتمع", "Community")],
-          settings,
-        ];
+  const items = !me
+    ? [home, ["/search", "search", tr("البحث", "Search")], map]
+    : house
+      ? [home, community, uploads && ["/house/catalogue", "plus", tr("رفع الكتب", "Upload")], settings]
+      : [home, map, ["/shelves", "shelf", tr("رفوفي", "Shelves")], community, settings];
   const current = (to: string) =>
     to === "/"
-      ? ["/", "/search", "/map"].includes(path) || path.startsWith("/book/")
-      : to === "/house"
-        ? path === "/house"
+      ? path === "/" || path.startsWith("/book/") || (Boolean(me) && path === "/search")
+      : to === "/house/catalogue"
+        ? path.startsWith("/house/catalogue") || path.startsWith("/house/book") || path === "/house/import"
         : path.startsWith(to);
   return (
     <nav className="nav" aria-label={tr("التنقل", "Navigation")}>
@@ -141,20 +130,15 @@ export default function App() {
   const signedIn = (screen: ReactNode) => (me ? screen : <Login />);
   const staff = (screen: ReactNode) => signedIn(<HouseGate>{screen}</HouseGate>);
 
+  const guest = sessionStorage.getItem("bv.guest") === "1";
+  const open = ["login", "join", "signup", "verify", "forgot", "staff", "privacy", "accessibility"];
+  const gate = !me && !guest && !open.includes(first ?? "");
+
   const screen = (): ReactNode => {
+    if (gate) return <Login />;
     switch (first ?? "") {
       case "":
-        return me?.role === "publisher_owner" ? (
-          <HouseGate>
-            <Dashboard />
-          </HouseGate>
-        ) : me?.role === "publisher_staff" ? (
-          <HouseGate>
-            <HouseOrders />
-          </HouseGate>
-        ) : (
-          <Home spot={spot} />
-        );
+        return <Home />;
       case "search":
         return <SearchScreen query={query} spot={spot} />;
       case "book":
@@ -162,19 +146,19 @@ export default function App() {
       case "map":
         return <MapScreen key={String(query)} query={query} />;
       case "publisher":
-        return <PublisherScreen id={second} />;
+        return signedIn(<PublisherScreen id={second} />);
       case "author":
-        return <AuthorScreen id={second} />;
+        return signedIn(<AuthorScreen id={second} />);
       case "assistant":
-        return <Assistant />;
+        return signedIn(<Assistant />);
       case "scan":
-        return <Scan />;
+        return signedIn(<Scan />);
       case "community":
-        return <Community />;
+        return signedIn(<Community />);
       case "post":
-        return <PostScreen id={second} />;
+        return signedIn(<PostScreen id={second} />);
       case "events":
-        return <Events />;
+        return signedIn(<Events />);
       case "login":
         return <Login />;
       case "join":
@@ -196,13 +180,13 @@ export default function App() {
       case "accessibility":
         return <Accessibility />;
       case "settings":
-        return <Settings />;
+        return signedIn(<Settings />);
       case "wishlist":
         return signedIn(<Wishlist spot={spot} />);
       case "shared":
         return signedIn(<SharedList code={query.get("code") ?? ""} />);
       case "shelves":
-        return signedIn(<Shelves />);
+        return me && ["publisher_owner", "publisher_staff"].includes(me.role) ? <Home /> : signedIn(<Shelves />);
       case "cart":
         return signedIn(<Cart spot={spot} />);
       case "orders":
@@ -256,8 +240,9 @@ export default function App() {
   };
 
   const bare =
+    gate ||
     ["login", "join", "signup", "welcome", "verify", "forgot", "staff", "read", "admin"].includes(first) ||
-    (!me && ["wishlist", "cart", "orders", "shelves"].includes(first));
+    (!me && !["", "search", "map", "book", "privacy", "accessibility"].includes(first ?? ""));
   return (
     <AppContext.Provider value={{ me, setMe, toast, version, refresh }}>
       {isDemo && (

@@ -28,7 +28,7 @@ export function PostCard({ post }: { post: any }) {
         </span>
         <a href={profile(post.author)}>{post.author.name}</a>
         <small>
-          {kindName(post.author.kind)} · {when(post.createdAt)}
+          {kindName(post.author.kind)}، {when(post.createdAt)}
         </small>
       </header>
       <p>{post.text}</p>
@@ -92,6 +92,8 @@ export function Community() {
   const posts = useData<any[]>("/posts");
   const circles = useData<any[]>(tab === "circles" ? "/circles" : null);
   const authors = useData<any[]>(tab === "authors" ? "/authors" : null);
+  const houses = useData<any[]>(tab === "houses" ? "/publishers" : null);
+  const [find, setFind] = useState("");
   const [writing, setWriting] = useState(false);
   const [circle, setCircle] = useState({ name: "", about: "" });
   const { busy, run } = useAction();
@@ -101,6 +103,7 @@ export function Community() {
       <Tabs
         tabs={[
           ["posts", tr("المنشورات", "Posts")],
+          ["houses", tr("دور النشر", "Publishers")],
           ["circles", tr("الحلقات", "Circles")],
           ["authors", tr("المؤلفون", "Authors")],
         ]}
@@ -115,6 +118,25 @@ export function Community() {
         ) : (
           <Empty title={tr("لسه مفيش منشورات", "No posts yet")} />
         ))}
+      {tab === "houses" && (
+        <>
+          <Field label={tr("دوّر على دار نشر", "Find a publisher")} type="search" value={find} onChange={setFind} />
+          {!houses.data ? (
+            <Skeleton />
+          ) : (
+            houses.data
+              .filter((h) => `${h.name} ${h.nameEn}`.toLowerCase().includes(find.trim().toLowerCase()))
+              .map((h) => (
+                <a key={h.id} className="line" href={`#/publisher/${h.id}`}>
+                  <span>
+                    <h3>{h.name}</h3>
+                    <small>{h.about}</small>
+                  </span>
+                </a>
+              ))
+          )}
+        </>
+      )}
       {tab === "circles" && (
         <>
           {circles.data?.map((c) => (
@@ -122,7 +144,7 @@ export function Community() {
               <div className="grow">
                 <h3>{c.name}</h3>
                 <small>
-                  {c.about} · {num(c.members)} {tr("أعضاء", "members")}
+                  {c.about}، {num(c.members)} {tr("أعضاء", "members")}
                 </small>
               </div>
               <button
@@ -332,7 +354,7 @@ export function AuthorScreen({ id }: { id: string }) {
               disabled={busy}
               onClick={() => (me ? run(() => api("PUT", `/follow/${a.id}`)) : go("/login"))}
             >
-              {a.following ? tr("متابَع ✓", "Following ✓") : tr("متابعة", "Follow")}
+              {a.following ? tr("متابَع", "Following") : tr("متابعة", "Follow")}
             </button>
           )}
           {a.signings.map((s: any) => (
@@ -429,7 +451,7 @@ export function Events() {
             <h3>{e.title}</h3>
             <p>{e.speaker}</p>
             <small>
-              {e.date} · {e.time} · {hallName(e.hall)} · {e.publisher}
+              {e.date}، {e.time}، {hallName(e.hall)}، {e.publisher}
             </small>
             {e.about && <p>{e.about}</p>}
           </article>

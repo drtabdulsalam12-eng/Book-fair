@@ -55,13 +55,14 @@ export function Login() {
   const [password, setPassword] = useState("");
   const signIn = useSignIn();
   const { busy, run } = useAction();
+  const { refresh } = useApp();
   const demo = (email: string) =>
     run(async () => {
       const { DEMO_PASSWORD } = await import("../lib/demo");
       signIn(await api("POST", "/auth/login", { login: email, password: DEMO_PASSWORD }));
     });
   return (
-    <main>
+    <main className="auth">
       <div className="topbar">
         <button className="iconbtn lang" onClick={switchLang}>
           {lang === "ar" ? "EN" : "ع"}
@@ -99,11 +100,14 @@ export function Login() {
         {tr("إنشاء حساب جديد", "Create an account")}
       </a>
       <p className="center">
-        <a className="link" href="#/">
+        <a className="link" href="#/" onClick={() => {
+          sessionStorage.setItem("bv.guest", "1");
+          refresh();
+        }}>
           {tr("الدخول كزائر", "Continue as guest")}
         </a>
         <br />
-        <small>{tr("بدون حفظ أمنيات أو رفوف", "No wishlist or shelves")}</small>
+        <small>{tr("بحث وخريطة بس، من غير حجز", "Search and map only, no reservations")}</small>
       </p>
       {isDemo && (
         <div className="box dashed">

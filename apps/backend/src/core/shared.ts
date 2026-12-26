@@ -46,12 +46,35 @@ export async function publicBooks(c: Ctx) {
   return { houses, books: books.filter((b) => houses.has(b.publisherId)) };
 }
 
-export function bookView(book: Book, publisher: Publisher | undefined, percent = 0) {
+/** Totals only: who read or rated a book is never exposed. */
+export async function bookStats(c: Ctx) {
+  const map = new Map<string, { readers: number; ratings: number; sum: number }>();
+  for (const s of await c.store.find<{ id: string; bookId: string; shelf: string; rating: number }>("shelves")) {
+    const t = map.get(s.bookId) ?? { readers: 0, ratings: 0, sum: 0 };
+    if (s.shelf === "done") t.readers++;
+    if (s.rating) {
+      t.ratings++;
+      t.sum += s.rating;
+    }
+    map.set(s.bookId, t);
+  }
+  return map;
+}
+
+export function bookView(
+  book: Book,
+  publisher: Publisher | undefined,
+  percent = 0,
+  stats?: { readers: number; ratings: number; sum: number },
+) {
   const { pdfFileId, ...rest } = book;
   return {
     ...rest,
     hasPdf: book.pdfStatus === "approved" && Boolean(pdfFileId),
     discount: percent,
+    readers: stats?.readers ?? 0,
+    ratings: stats?.ratings ?? 0,
+    rating: stats?.ratings ? stats.sum / stats.ratings : 0,
     publisher: publisher && { id: publisher.id, name: publisher.name, booths: publisher.booths },
   };
 }

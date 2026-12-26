@@ -316,6 +316,15 @@ export function Stars({ value, onChange, label }: { value: number; onChange?(v: 
   );
 }
 
+export const Score = ({ book }: { book: BookView }) => (
+  <small className="score">
+    {book.ratings
+      ? tr(`★ ${num(Math.round(book.rating * 10) / 10)} من ٥ (${num(book.ratings)} تقييم)`, `★ ${Math.round(book.rating * 10) / 10} of 5 (${book.ratings} ratings)`)
+      : tr("لسه من غير تقييم", "Not rated yet")}
+    {book.readers > 0 && tr(`، قرأه ${num(book.readers)}`, `, ${book.readers} finished it`)}
+  </small>
+);
+
 export function BookRow({ book, action, note }: { book: BookView; action?: ReactNode; note?: ReactNode }) {
   const at = book.publisher?.booths[0];
   return (
@@ -329,11 +338,12 @@ export function BookRow({ book, action, note }: { book: BookView; action?: React
             {book.publisher && `، ${book.publisher.name}`}
           </span>
           <small>
-            {num(book.pages)} {tr("صفحة", "pages")} · {languageName(book.language)}
-            {book.price > 0 && ` · ${num(book.price)} ${tr("ج.م", "EGP")}`}
+            {num(book.pages)} {tr("صفحة", "pages")}، {languageName(book.language)}
+            {book.price > 0 && `، ${num(book.price)} ${tr("ج.م", "EGP")}`}
             {book.discount > 0 && <em> {tr(`خصم ${num(book.discount)}٪`, `${book.discount}% off`)}</em>}
             {!book.available && <em className="bad"> {tr("غير متوفر", "Not available")}</em>}
           </small>
+          <Score book={book} />
           {note}
         </span>
       </a>

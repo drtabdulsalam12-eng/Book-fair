@@ -18,6 +18,9 @@ export type BookView = {
   available: boolean;
   hasPdf: boolean;
   discount: number;
+  readers: number;
+  ratings: number;
+  rating: number;
   publisher?: { id: string; name: string; booths: { id: string; name: string; hall: string; code: string }[] };
 };
 

@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  house: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14",
   shelf: "M4 4v16h16M8 8v9m4-13v13m4-8v8",
   chat: "M4 5h16v11H9l-5 4V5Z",
