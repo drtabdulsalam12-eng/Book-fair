@@ -11,7 +11,7 @@
     "dev:frontend": "npm run dev --workspace @bookverse/frontend",
     "build": "npm run build --workspace @bookverse/backend && npm run build --workspace @bookverse/frontend",
     "test": "npm test --workspace @bookverse/backend",
-    "format": "prettier --print-width 110 --write \"apps/*/src/**/*.{ts,tsx}\"",
+    "format": "prettier --print-width 120 --write \"apps/*/src/**/*.{ts,tsx}\"",
     "typecheck": "npm run typecheck --workspace @bookverse/backend && npm run typecheck --workspace @bookverse/frontend"
   },
   "devDependencies": {

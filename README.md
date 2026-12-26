@@ -1,45 +1,63 @@
 # BOOKVERSE
 
-A companion site for visitors of the Cairo International Book Fair: fair dates and hall maps, a catalog filled by publishers, wishlists, orders and a small community.
+An independent, unofficial guide to the Cairo International Book Fair: search participating publishers' books,
+find the booth, reserve and pay at the booth, and keep a wishlist and reading shelves. Arabic and English.
 
-It is an independent project, not the fair's official site.
+Live demo: https://drtabdulsalam12-eng.github.io/Book-fair/ (sample data, stored in your browser only).
 
-## Layout
+## System design
 
-- `apps/frontend`: React 18, Vite, TypeScript. Plain CSS, hash routing.
-- `apps/backend`: Express 5, Mongoose, TypeScript. Email through Resend.
+```
+React app (apps/frontend) ──► API ──► core rules (apps/backend/src/core) ──► Store
+                                                                              ├─ MongoDB    (server)
+                                                                              ├─ IndexedDB  (browser demo)
+                                                                              └─ memory     (tests)
+```
+
+All permissions and rules live in `core`, once. The server adds HTTP, rate limits, email and the AI provider.
+When the site is built without `VITE_API_BASE_URL`, the same rules run in the browser with made-up data.
+
+| Role | Can |
+|---|---|
+| Guest | search, books, map, publishers, community (read) |
+| Reader | wishlist, shelves, cart and reservations, tickets, community, assistant |
+| Author | a reader, approved by the administrator: signings, author page |
+| Publisher owner | catalogue, Excel import, reservations, offers, events, staff and their permissions |
+| Publisher staff | only the permissions the owner chose |
+| Administrator | approvals, hall maps, moderation, PDF review, anonymous statistics |
 
 ## Run locally
 
-Node.js 22 is what CI uses.
+Node 22.
 
-```sh
+```bash
 npm ci
-cp apps/backend/.env.example apps/backend/.env   # fill in the values
+cp apps/backend/.env.example apps/backend/.env   # set MONGODB_URI and ADMIN_EMAIL / ADMIN_PASSWORD
 npm run dev
 ```
 
-The site runs on http://localhost:5173 and the API on http://localhost:4000. Order, receipt and account deletion use transactions, so MongoDB must be a replica set (Atlas is one).
+Demo without a database: `VITE_DEMO=1 npm run dev:frontend`.
 
-`npm run typecheck`, `npm test` and `npm run build` are what CI runs. The tests cover routing and request handling without a database. Flows that write to MongoDB are not covered yet.
+Checks: `npm run typecheck`, `npm test`, `npm run build`.
 
-## Deploying
+## Publish the real service
 
-GitHub Pages hosts only the static site. To turn on accounts and the catalog:
+1. Create a MongoDB database (for example MongoDB Atlas).
+2. Host `apps/backend` (`npm run build --workspace @bookverse/backend`, then `npm start`) with the variables in
+   `.env.example`. Set `FRONTEND_ORIGIN=https://drtabdulsalam12-eng.github.io` and `TRUST_PROXY=1`.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` for email codes, and `ANTHROPIC_API_KEY` for AI.
+4. In the GitHub repository variables set `VITE_API_BASE_URL` to the server address and re-run the deploy workflow.
 
-1. Host the API somewhere that runs Node, with `NODE_ENV=production`, a random `JWT_SECRET` and `TRUST_PROXY=1`.
-2. Set `APP_URL` to the site address, including `/Book-fair`, and `FRONTEND_ORIGIN` to `https://drtabdulsalam12-eng.github.io`.
-3. Add a repository variable `VITE_API_BASE_URL` with the API address, then run the Pages workflow again.
+## AI
 
-## Roles
+The assistant returns only rows from the catalogue. With an API key the model reads a question into search
+filters, reads a cover photo, and drafts a blurb that the publisher reviews. It never supplies book records.
+Without a key the assistant matches keywords, and cover reading and drafting are switched off.
 
-Readers and authors register themselves. A publisher owner is a reader or author whose application the platform owner approved. Employees join through an emailed invitation. The owner account is created directly in the database.
+## Limits
 
-See [docs/excel-import.md](docs/excel-import.md) for the book import format.
-
-## Known gaps
-
-- No uploads for publisher documents. Applicants paste links.
-- No online payment.
-- No CAPTCHA. Sensitive routes are rate limited.
-- `robots.txt` in a project subfolder is ignored by crawlers. It takes effect on a custom domain.
+- Hall layouts and distances are approximate until the administrator enters the real plan. Ramps and lifts are unknown.
+- The app has no indoor positioning: the visitor marks the booth they are standing at.
+- Alerts show while the app is open. There is no background push.
+- Not built: Google sign-in, SMS codes, augmented reality, in-app payment, reading circles with their own feed.
+- See `docs/excel-import.md` for the spreadsheet format.
