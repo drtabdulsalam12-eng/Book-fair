@@ -417,11 +417,11 @@ export function BookForm({ id }: { id: string }) {
                   await api("POST", `/house/books/${id}/pdf`, { fileId: saved.id, authorConsent: true });
                   setFile(null);
                 },
-                tr("اتبعت للمراجعة.", "Sent for review."),
+                tr("الحساب اتفعّل.", "Your account is active."),
               )
             }
           >
-            {tr("رفع للمراجعة", "Submit")}
+            {tr("تفعيل الدار", "Activate")}
           </button>
           <button
             className="link bad"

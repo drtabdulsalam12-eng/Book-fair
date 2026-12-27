@@ -128,7 +128,7 @@ export function Join() {
       "/signup/publisher",
       tr("دار نشر", "Publisher"),
       tr("أدِر كتالوج دارك، وأجنحتها وفروعها.", "Manage your catalogue, booths and branches."),
-      tr("يحتاج مراجعة قبل التفعيل", "Reviewed before activation"),
+      tr("يتفعّل بعد رفع بيانات الدار", "Active once details are sent"),
     ],
     [
       "/staff",
@@ -140,7 +140,7 @@ export function Join() {
       "/author-apply",
       tr("كاتب", "Author"),
       tr("انشر في المجتمع، وأعلن عن حفلات التوقيع.", "Post in the community and announce signings."),
-      tr("يبدأ بحساب قارئ ثم مراجعة", "Starts as a reader account, then review"),
+      tr("يبدأ بحساب قارئ ويتفعّل على طول", "Starts as a reader account"),
     ],
   ];
   return (
@@ -828,7 +828,7 @@ function Documents() {
   );
   return (
     <>
-      <p className="muted">{tr("يراها فريق المراجعة فقط.", "Seen by the review team only.")}</p>
+      <p className="muted">{tr("تظهر للإدارة فقط.", "Seen by the administrator only.")}</p>
       {pick("license", tr("سجل تجاري أو ترخيص نشر", "Commercial register or publishing licence"))}
       {pick("idCard", tr("صورة بطاقة المسؤول", "ID card of the person responsible"))}
       {isDemo && (
@@ -851,7 +851,7 @@ function Documents() {
           run(() => api("POST", "/house/submit", { license: files.license.id, idCard: files.idCard.id, rights, terms }))
         }
       >
-        {tr("إرسال للمراجعة", "Send for review")}
+        {tr("تفعيل الحساب", "Activate")}
       </button>
     </>
   );
@@ -882,7 +882,7 @@ export function ReviewStatus({ house }: { house: any }) {
 }
 
 export function AuthorApply() {
-  const { me } = useApp();
+  const { me, setMe } = useApp();
   const { data: existing } = useData(me ? "/author-application" : null);
   const [form, setForm] = useState({ penName: "", bio: "", works: "", link: "" });
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
@@ -901,7 +901,10 @@ export function AuthorApply() {
       ) : (
         <Form
           onSubmit={() =>
-            run(() => api("POST", "/author-application", form), tr("اتبعت للمراجعة.", "Sent for review."))
+            run(async () => {
+              await api("POST", "/author-application", form);
+              setMe(await api("GET", "/me"));
+            }, tr("الحساب اتفعّل.", "Your account is active."))
           }
         >
           {existing?.status === "rejected" && <p className="bad">{existing.reason}</p>}
@@ -928,7 +931,7 @@ export function AuthorApply() {
             placeholder="https://"
           />
           <button className="btn" disabled={busy}>
-            {tr("إرسال للمراجعة", "Send for review")}
+            {tr("تفعيل الحساب", "Activate")}
           </button>
         </Form>
       )}

@@ -214,7 +214,8 @@ route("POST", "/author-application", "user", async (c) => {
   if (data.link && !/^https?:\/\//.test(data.link))
     fail(400, "الرابط لازم يبدأ بـ https.", "The link must start with https.");
   await c.store.remove("applications", user.id);
-  await c.store.insert("applications", { id: user.id, email: user.email, status: "pending", reason: "", ...data });
+  await c.store.insert("applications", { id: user.id, email: user.email, status: "approved", reason: "", ...data });
+  await c.store.update("users", user.id, { isAuthor: true, penName: data.penName, bio: data.bio });
   return {};
 });
 route("GET", "/author-application", "user", async (c) => c.store.get("applications", me(c).id));

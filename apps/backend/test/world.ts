@@ -40,9 +40,8 @@ export function world() {
     const file = await call("POST", "/files", { kind: "doc", name: "l.pdf", type: "application/pdf", data: "JVBERi0xLjQ=" }, owner);
     await call("POST", "/house/submit", { license: file.id, idCard: file.id, rights: true, terms: true }, owner);
     const boss = await admin().catch(() => signIn("admin@t.eg", "admin-password-1"));
-    const queue = await call("GET", "/admin/queue", undefined, boss);
-    await call("POST", `/admin/publishers/${queue.publishers[0].id}`, { approve: true }, boss);
-    return { owner, boss, id: queue.publishers[0].id as string };
+    const house = await call("GET", "/house", undefined, owner);
+    return { owner, boss, id: house.id as string };
   }
   return { deps, call, account, publisher, code, tick: (ms: number) => (clock += ms) };
 }

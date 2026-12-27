@@ -123,7 +123,7 @@ route("POST", "/house/submit", "user", async (c) => {
       return fail(400, "ارفع المستندات من حسابك.", "Upload the documents from your account.");
     docs.push({ kind, fileId: id, name: file.name });
   }
-  await c.store.update("publishers", p.id, { docs, status: "pending", reason: "" });
+  await c.store.update("publishers", p.id, { docs, status: "approved", reason: "" });
   const admins = await c.store.find<User>("users", { role: "admin" });
   await notify(
     c,
