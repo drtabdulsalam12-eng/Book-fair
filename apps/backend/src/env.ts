@@ -8,6 +8,8 @@ export const env = z
     FRONTEND_ORIGIN: z.string().url().default("http://localhost:5173"),
     MONGODB_URI: z.string().default(""),
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    GMAIL_USER: z.string().default(""),
+    GMAIL_APP_PASSWORD: z.string().default(""),
     RESEND_API_KEY: z.string().default(""),
     EMAIL_FROM: z.string().default(""),
     ADMIN_EMAIL: z.string().default(""),
