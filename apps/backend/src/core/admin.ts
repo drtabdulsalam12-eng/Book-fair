@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fail, input, notFound, optional, route, text, type Ctx } from "./http.js";
+import { fail, input, notFound, optional, route, text, type Ctx, me } from "./http.js";
 import { halls } from "./catalog.js";
 import { notify, type UsageEvent } from "./shared.js";
 import type { Book, Publisher, User } from "./types.js";
@@ -191,6 +191,7 @@ route("GET", "/admin/users", "admin", async (c) =>
     email,
     publisherId,
     role: isAuthor ? "author" : role,
+      ...(me(c).email === "try-admin@demo.bookverse" && { email: `${email.slice(0, 2)}…` }),
   })),
 );
 

@@ -51,6 +51,16 @@ export function Login() {
   const signIn = useSignIn();
   const { busy, run } = useAction();
   const { setMe, refresh } = useApp();
+  const demo = (email: string) =>
+    run(async () => {
+      if (isDemo) {
+        const { DEMO_PASSWORD } = await import("../lib/demo");
+        signIn(await api("POST", "/auth/login", { login: email, password: DEMO_PASSWORD }));
+      } else {
+        const as = email.startsWith("owner@") ? "admin" : email.startsWith("reader@") ? "reader" : email.startsWith("author@") ? "author" : email.startsWith("staff@") ? "staff" : "owner";
+        signIn(await api("POST", "/auth/try", { as }));
+      }
+    });
   return (
     <main className="auth">
       <div className="topbar">
@@ -101,6 +111,22 @@ export function Login() {
         <br />
         <small>{tr("بحث وخريطة بس، من غير حجز", "Search and map only, no reservations")}</small>
       </p>
+      <div className="box dashed">
+        <b>{tr("جرّب بحساب جاهز", "Try a ready account")}</b>
+        <div className="chips">
+          {[
+            ["reader", tr("قارئة", "Reader")],
+            ["author", tr("كاتب", "Author")],
+            ["publisher", tr("دار نشر", "Publisher")],
+            ["staff", tr("عامل الدار", "Staff")],
+            ["owner", tr("أدمن (عرض)", "Admin (view)")],
+          ].map(([id, name]) => (
+            <button key={id} className="chip" disabled={busy} onClick={() => demo(`${id}@demo.bookverse`)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="center">
         <a className="link" href="#/privacy">
           {tr("الخصوصية والشروط", "Privacy and terms")}

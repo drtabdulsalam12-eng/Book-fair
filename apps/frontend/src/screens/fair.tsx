@@ -169,6 +169,22 @@ export function Home() {
         </form>
         <Filters query={new URLSearchParams()} onChange={(next) => go(`/search?${next}`)} />
 
+        {me && (
+        <div className="actions">
+          <a className="btn ghost" href="#/map">
+            {tr("الخريطة", "Map")}
+          </a>
+          <a className="btn ghost" href="#/events">
+            {tr("الفعاليات", "Events")}
+          </a>
+          <a className="btn ghost" href="#/tickets">
+            {tr("تذاكري", "My tickets")}
+          </a>
+          <a className="btn ghost" href="#/scan">
+            {tr("امسح غلاف", "Scan a cover")}
+          </a>
+        </div>
+        )}
         <h2>{tr("وصل حديثاً", "New arrivals")}</h2>
         {books.loading ? (
           <Skeleton />
@@ -192,23 +208,7 @@ export function Home() {
           <p className="muted">{tr("لسه مفيش كتب.", "No books yet.")}</p>
         )}
 
-        {me && (
-        <div className="actions">
-          <a className="btn ghost" href="#/map">
-            {tr("الخريطة", "Map")}
-          </a>
-          <a className="btn ghost" href="#/events">
-            {tr("الفعاليات", "Events")}
-          </a>
-          <a className="btn ghost" href="#/tickets">
-            {tr("تذاكري", "My tickets")}
-          </a>
-          <a className="btn ghost" href="#/scan">
-            {tr("امسح غلاف", "Scan a cover")}
-          </a>
-        </div>
-        )}
-        <p className="center">
+                <p className="center">
           <small>
             {tr(
               "معرض القاهرة الدولي للكتاب، الدورة ٥٨: من ٢٠ يناير إلى ٢ فبراير ٢٠٢٧، مركز مصر للمعارض الدولية. تطبيق مستقل غير رسمي.",

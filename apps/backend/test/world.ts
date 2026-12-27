@@ -41,7 +41,6 @@ export function world() {
     await call("POST", "/house/submit", { license: file.id, idCard: file.id, rights: true, terms: true }, owner);
     const boss = await admin().catch(() => signIn("admin@t.eg", "admin-password-1"));
     const house = await call("GET", "/house", undefined, owner);
-    await call("POST", `/admin/publishers/${house.id}`, { approve: true }, boss);
     return { owner, boss, id: house.id as string };
   }
   return { deps, call, account, publisher, code, tick: (ms: number) => (clock += ms) };

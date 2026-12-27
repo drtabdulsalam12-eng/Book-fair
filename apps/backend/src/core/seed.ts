@@ -52,8 +52,6 @@ export async function seed(d: Deps, password: string) {
     [0, "Thinking in Small Steps", "Nour Adel", 120, "philosophy", "en", 90],
     [2, "نجوم فوق السطح", "أحمد سمير", 56, "science", "ar", 50],
   ];
-  const [boss] = await d.store.find<User>("users", { role: "admin" });
-  const admin = (await session(c, boss)).token;
   const tokens: string[] = [];
   for (const [email, name, hall, code] of houses) {
     await account(email, `مسؤول ${name}`, { role: "publisher_owner", publisherId: `demo-${code}` });
@@ -119,6 +117,4 @@ export async function seed(d: Deps, password: string) {
     date: "2027-01-23",
     time: "17:00",
   });
-  const queue = await call("GET", "/admin/queue", admin);
-  await call("POST", `/admin/events/${queue.events[0].id}`, admin, { approve: true });
 }

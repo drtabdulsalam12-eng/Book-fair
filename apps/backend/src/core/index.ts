@@ -31,6 +31,14 @@ export async function handle(deps: Deps, request: Request): Promise<Response> {
   try {
     const user = await userFromToken(deps, request.token ?? "");
     if (found.auth !== "public" && !user) throw new ApiError(401, "سجّل الدخول الأول.", "Please sign in first.");
+    // Sample accounts are shared by every visitor.
+    if (user?.email.endsWith("@demo.bookverse")) {
+      const path = found.parts.join("/");
+      const closed = path === "me" && request.method === "DELETE";
+      const readOnly = user.email === "try-admin@demo.bookverse";
+      if (closed || (readOnly && ((request.method !== "GET" && path !== "auth/logout") || /^(files|admin\/(queue|publishers))/.test(path))))
+        throw new ApiError(403, "الحساب ده للتجربة والعرض بس.", "This sample account cannot do that.");
+    }
     if (found.auth === "admin" && user!.role !== "admin")
       throw new ApiError(403, "للإدارة فقط.", "Administrators only.");
     const params = Object.fromEntries(

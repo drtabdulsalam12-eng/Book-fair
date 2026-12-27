@@ -123,7 +123,7 @@ route("POST", "/house/submit", "user", async (c) => {
       return fail(400, "ارفع المستندات من حسابك.", "Upload the documents from your account.");
     docs.push({ kind, fileId: id, name: file.name });
   }
-  await c.store.update("publishers", p.id, { docs, status: "pending", reason: "" });
+  await c.store.update("publishers", p.id, { docs, status: "approved", reason: "" });
   const admins = await c.store.find<User>("users", { role: "admin" });
   await notify(
     c,
@@ -227,7 +227,7 @@ route("POST", "/house/books/:id/pdf", "user", async (c) => {
   const data = input(c, z.object({ fileId: text(60), authorConsent: z.literal(true) }));
   const file = await c.store.get<StoredFile>("files", data.fileId);
   if (file?.ownerId !== me(c).id || file.kind !== "pdf") return notFound();
-  await c.store.update("books", book.id, { pdfFileId: file.id, pdfStatus: "pending" });
+  await c.store.update("books", book.id, { pdfFileId: file.id, pdfStatus: "approved" });
   return {};
 });
 
@@ -457,18 +457,11 @@ route("POST", "/house/events", "user", async (c) => {
     id: randomHex(12),
     publisherId: p.id,
     publisher: p.name,
-    status: "pending",
+    status: "approved",
     ...data,
   });
-  const admins = await c.store.find<User>("users", { role: "admin" });
-  await notify(
-    c,
-    admins.map((a) => a.id),
-    "events",
-    `فعالية للمراجعة: ${data.title}.`,
-    `Event to review: ${data.title}.`,
-    "/admin/events",
-  );
+  const followers = await c.store.find<{ id: string; userId: string }>("follows", { targetId: p.id });
+  await notify(c, followers.map((x) => x.userId), "events", `فعالية جديدة: ${data.title}.`, `New event: ${data.title}.`, "/events");
   return {};
 });
 

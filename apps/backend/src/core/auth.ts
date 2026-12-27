@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fail, input, me, optional, route, text, type Ctx } from "./http.js";
+import { fail, input, me, optional, route, text, type Ctx, notFound } from "./http.js";
 import { PERMISSIONS, type Publisher, type StoredFile, type User } from "./types.js";
 import { checkPassword, hashPassword, randomCode, randomHex, sha256 } from "./util.js";
 
@@ -101,6 +101,23 @@ export async function createUser(c: Ctx, data: Partial<User> & { name: string; e
   await c.store.insert("users", user);
   return user;
 }
+
+const TRY = { reader: "reader", author: "author", owner: "", staff: "staff", admin: "try-admin" } as const;
+
+route("POST", "/auth/try", "public", async (c) => {
+  const { as } = input(c, z.object({ as: z.enum(["reader", "author", "owner", "staff", "admin"]) }));
+  let user: User | null | undefined;
+  if (as === "owner")
+    user = (await c.store.find<User>("users", { role: "publisher_owner" })).find((u) => u.publisherId?.startsWith("demo-"));
+  else {
+    const address = `${TRY[as]}@demo.bookverse`;
+    user = (await c.store.find<User>("users", { email: address }))[0];
+    if (!user && as === "admin")
+      user = await createUser(c, { email: address, name: "أدمن للعرض", role: "admin", verified: true }, randomHex(24));
+  }
+  if (!user) return notFound();
+  return session(c, user);
+});
 
 route("POST", "/auth/register", "public", async (c) => {
   const data = input(
