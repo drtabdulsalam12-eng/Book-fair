@@ -16,13 +16,13 @@ export function createApp(deps: Deps, options: { origin: string; trustProxy?: nu
 
   const limit = (max: number) =>
     rateLimit({ windowMs: 15 * 60_000, limit: max, standardHeaders: "draft-7", legacyHeaders: false });
-  app.use("/api/v1/auth", limit(40));
+  app.use("/api/v1/auth", limit(150));
   app.use("/api/v1/invites", limit(30));
   app.use("/api/v1/assistant", limit(60));
   app.use("/api", limit(1500));
 
   // Larger bodies only where files or spreadsheets are expected.
-  app.use("/api/v1/files", express.json({ limit: "8mb" }));
+  app.use("/api/v1/files", express.json({ limit: "4300kb" }));
   app.use("/api/v1/house/import", express.json({ limit: "3mb" }));
   app.use(express.json({ limit: "100kb" }));
 

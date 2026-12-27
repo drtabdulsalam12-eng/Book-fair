@@ -3,7 +3,7 @@ import { fail, input, me, optional, route, text, type Ctx } from "./http.js";
 import { PERMISSIONS, type Publisher, type StoredFile, type User } from "./types.js";
 import { checkPassword, hashPassword, randomCode, randomHex, sha256 } from "./util.js";
 
-const SESSION_MS = 7 * 24 * 3600_000;
+const SESSION_MS = 90 * 24 * 3600_000; // The app stays signed in until the person signs out.
 const CODE_MS = 15 * 60_000;
 const LOCK_MS = 15 * 60_000;
 
@@ -96,10 +96,8 @@ export async function createUser(c: Ctx, data: Partial<User> & { name: string; e
   };
   if (!(await c.store.insert("emails", { id: user.email, userId: user.id })))
     fail(409, "البريد مسجّل قبل كده.", "That email is already registered.");
-  if (user.phone && !(await c.store.insert("phones", { id: user.phone, userId: user.id }))) {
-    await c.store.remove("emails", user.email);
-    fail(409, "رقم الموبايل مسجّل قبل كده.", "That phone number is already registered.");
-  }
+  // One person may hold several accounts. Signing in by number opens the first one that took it.
+  if (user.phone) await c.store.insert("phones", { id: user.phone, userId: user.id });
   await c.store.insert("users", user);
   return user;
 }

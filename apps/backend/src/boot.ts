@@ -19,9 +19,9 @@ export async function boot() {
   if (email && env.ADMIN_PASSWORD.length >= 12 && !(await mongoStore.get("emails", email)))
     await createUser(deps as Ctx, { name: "Admin", email, role: "admin", verified: true }, env.ADMIN_PASSWORD);
 
-  // Fills an empty database once with sample books and publishers. Nobody signs in to the
+  // With SEED_SAMPLES=1 an empty database is filled once with sample books and publishers, for testing only. Nobody signs in to the
   // sample accounts, so their password is random. The marker stops a second instance repeating it.
-  if (!(await mongoStore.find("publishers")).length) {
+  if (env.SEED_SAMPLES === "1" && !(await mongoStore.find("publishers")).length) {
     if ((await mongoStore.find("users", { role: "admin" })).length && (await mongoStore.insert("claims", { id: "seed" })))
       await seed(deps, randomCode(32));
   }

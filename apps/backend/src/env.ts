@@ -12,6 +12,7 @@ export const env = z
     GMAIL_APP_PASSWORD: z.string().default(""),
     RESEND_API_KEY: z.string().default(""),
     EMAIL_FROM: z.string().default(""),
+    SEED_SAMPLES: z.string().default(""),
     ADMIN_EMAIL: z.string().default(""),
     ADMIN_PASSWORD: z.string().default(""),
   })

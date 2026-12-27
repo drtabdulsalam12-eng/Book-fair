@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { go, useApp, type BookView } from "../lib/app";
 import { lang, num, tr } from "../lib/i18n";
 import { Icon } from "../ui/icons";
-import { Back, BookRow, Title } from "../ui/kit";
+import { Back, BookRow, Field, Title } from "../ui/kit";
 import { Heart } from "./fair";
 
 type Both = { ar: string; en: string };
@@ -147,6 +147,9 @@ export function Assistant() {
             enterKeyHint="send"
             aria-label={tr("رسالتك", "Your message")}
           />
+          <a className="iconbtn" href="#/scan" aria-label={tr("امسح غلاف", "Scan a cover")}>
+            <Icon name="camera" />
+          </a>
           {Recognition && (
             <button type="button" className="iconbtn" onClick={listen} aria-label={tr("اتكلم", "Speak")}>
               <Icon name="mic" />
@@ -183,12 +186,17 @@ export function Scan() {
   const [books, setBooks] = useState<BookView[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState("");
+  // Publishers and permitted staff can turn a cover into a new catalogue entry.
+  const canAdd = me?.role === "publisher_owner" || (me?.role === "publisher_staff" && me.permissions.includes("books" as never));
+  const [lines, setLines] = useState<string[]>([]);
+  const [draft, setDraft] = useState({ title: "", author: "" });
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const read = async (file: File) => {
     setBusy(true);
     setFailed(false);
     setBooks(null);
+    setLines([]);
     try {
       const image = await createImageBitmap(file);
       const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
@@ -198,6 +206,9 @@ export function Scan() {
       });
       canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
       const text = (await readCover(canvas)).slice(0, 3000);
+      const found = text.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l.replace(/[^\p{L}]/gu, "").length > 1);
+      setLines([...new Set(found)].slice(0, 12));
+      setDraft({ title: found[0] ?? "", author: found[1] ?? "" });
       setBooks((await api("POST", "/assistant/cover", { text })).books);
     } catch (error) {
       console.error(error);
@@ -241,11 +252,53 @@ export function Scan() {
         <p className="box">{tr("سجّل الدخول لاستخدام الكاميرا.", "Sign in to use the camera.")}</p>
       )}
       {failed && <p>{tr("ما قدرناش نقرا الصورة. اكتب اسم الكتاب.", "The photo could not be read. Type the title.")}</p>}
+      {books && canAdd && (
+        <section className="box">
+          <h2>{tr("أضفه لكتبك", "Add it to your books")}</h2>
+          <p>
+            <small>
+              {tr(
+                "دي الكلمات اللي اتقرت من الغلاف. اختار وصحّح، وباقي البيانات تكتبها في الخطوة الجاية.",
+                "These are the words read from the cover. Choose and correct them; the rest comes next.",
+              )}
+            </small>
+          </p>
+          {(["title", "author"] as const).map((key) => (
+            <div key={key}>
+              <Field
+                label={key === "title" ? tr("اسم الكتاب", "Title") : tr("اسم المؤلف", "Author")}
+                value={draft[key]}
+                onChange={(v) => setDraft({ ...draft, [key]: v })}
+              />
+              <div className="chips scroll">
+                {lines.map((line) => (
+                  <button type="button" key={line} className="chip" onClick={() => setDraft({ ...draft, [key]: line })}>
+                    {line}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <button
+            className="btn"
+            onClick={() => {
+              sessionStorage.setItem("bv.scanned", JSON.stringify(draft));
+              go("/house/book/new");
+            }}
+          >
+            {tr("كمّل بيانات الكتاب", "Continue with the book details")}
+          </button>
+        </section>
+      )}
       {books &&
         (books.length ? (
           books.map((b) => <BookRow key={b.id} book={b} />)
         ) : (
-          <p>{tr("مش لاقيين الغلاف ده في كتب المعرض. جرّب صورة أوضح أو اكتب الاسم.", "No match. Try a clearer photo or type the title.")}</p>
+          <p>
+            {canAdd
+              ? tr("الكتاب ده مش متسجل في كتب المعرض لسه.", "This book is not in the fair catalogue yet.")
+              : tr("مش لاقيين الغلاف ده في كتب المعرض. جرّب صورة أوضح أو اكتب الاسم.", "No match. Try a clearer photo or type the title.")}
+          </p>
         ))}
       <form
         onSubmit={(e) => {

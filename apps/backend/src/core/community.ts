@@ -38,7 +38,9 @@ async function visiblePost(c: Ctx, id: string) {
 
 route("GET", "/posts", "public", async (c) => {
   const posts = await c.store.find<Post>("posts", { hidden: false });
-  const writers = new Set((await c.store.find<User>("users", { isAuthor: true })).map((u) => u.id));
+  const writers = new Set(
+    (await c.store.find<User>("users")).filter((u) => u.isAuthor || u.role === "admin").map((u) => u.id),
+  );
   return Promise.all(
     posts
       .filter((p) => p.publisherId || writers.has(p.userId))
@@ -75,7 +77,7 @@ route("POST", "/posts", "user", async (c) => {
     c,
     z.object({ text: text(2000), quote: optional(600), bookId: optional(40), asPublisher: z.boolean().default(false) }),
   );
-  if (!data.asPublisher && !user.isAuthor)
+  if (!data.asPublisher && !user.isAuthor && user.role !== "admin")
     fail(403, "النشر للكتّاب ودور النشر بس.", "Only authors and publishers can post.");
   const publisherId = data.asPublisher ? (await house(c, "posts")).id : "";
   if (data.bookId && !(await searchBooks(c, {})).some((b) => b.id === data.bookId)) notFound();

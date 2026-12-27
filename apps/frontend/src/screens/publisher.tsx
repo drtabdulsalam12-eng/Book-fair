@@ -218,6 +218,11 @@ export function Catalogue() {
               {tr("إضافة كتاب", "Add book")}
             </a>
           )}
+          {can(me!, "books") && (
+            <a className="btn ghost" href="#/scan">
+              {tr("امسح غلاف", "Scan a cover")}
+            </a>
+          )}
           {can(me!, "import") && (
             <a className="btn ghost" href="#/house/import">
               {tr("استيراد Excel", "Import Excel")}
@@ -295,7 +300,11 @@ const blank = {
 export function BookForm({ id }: { id: string }) {
   const { data } = useData<Book[]>("/house/books");
   const book = data?.find((b) => b.id === id);
-  const [form, setForm] = useState(blank);
+  // A cover scan hands over the title and author it read.
+  const [form, setForm] = useState(() =>
+    id === "new" ? { ...blank, ...JSON.parse(sessionStorage.getItem("bv.scanned") ?? "{}") } : blank,
+  );
+  useEffect(() => sessionStorage.removeItem("bv.scanned"), []);
   const [consent, setConsent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const { busy, run } = useAction();
@@ -398,8 +407,8 @@ export function BookForm({ id }: { id: string }) {
                   : book.pdfStatus === "rejected"
                     ? tr("اترفضت، ارفع ملف تاني.", "Rejected, upload again.")
                     : tr(
-                        "لو الكاتب سامح بالنشر، ارفع الملف (حتى ٥ ميجا).",
-                        "Upload if the author allows it (up to 5 MB).",
+                        "لو الكاتب سامح بالنشر، ارفع الملف (حتى ٣ ميجا).",
+                        "Upload if the author allows it (up to 3 MB).",
                       )}
             </small>
           </p>
@@ -417,11 +426,11 @@ export function BookForm({ id }: { id: string }) {
                   await api("POST", `/house/books/${id}/pdf`, { fileId: saved.id, authorConsent: true });
                   setFile(null);
                 },
-                tr("الحساب اتفعّل.", "Your account is active."),
+                tr("اتبعت للمراجعة.", "Sent for review."),
               )
             }
           >
-            {tr("تفعيل الدار", "Activate")}
+            {tr("رفع للمراجعة", "Submit")}
           </button>
           <button
             className="link bad"

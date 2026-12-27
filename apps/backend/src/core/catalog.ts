@@ -8,7 +8,7 @@ import { normalize } from "./util.js";
 export type Search = {
   q?: string;
   category?: string;
-  language?: string;
+  language?: string; translated?: boolean;
   minPages?: number;
   maxPages?: number;
   publisherId?: string;
@@ -17,6 +17,7 @@ export type Search = {
 export function matchBook(book: Book, publisher: Publisher, s: Search) {
   if (s.category && book.category !== s.category) return false;
   if (s.language && book.language !== s.language) return false;
+  if (s.translated !== undefined && book.translated !== s.translated) return false;
   if (s.publisherId && book.publisherId !== s.publisherId) return false;
   if (s.minPages && book.pages < s.minPages) return false;
   if (s.maxPages && book.pages > s.maxPages) return false;
@@ -54,6 +55,7 @@ route("GET", "/books", "public", async (c) => {
     q: q.q?.slice(0, 100),
     category: q.category,
     language: q.language,
+    translated: q.translated === "1" ? true : q.translated === "0" ? false : undefined,
     minPages: Number(q.minPages) || undefined,
     maxPages: Number(q.maxPages) || undefined,
     publisherId: q.publisherId,
@@ -136,11 +138,11 @@ route("POST", "/files", "user", async (c) => {
       kind: z.enum(["doc", "pdf", "ticket"]),
       name: text(160),
       type: z.enum(["application/pdf", "image/png", "image/jpeg", "image/webp"]),
-      data: z.string().max(7_000_000),
+      data: z.string().max(4_200_000),
     }),
   );
-  if (!/^[A-Za-z0-9+/]+=*$/.test(data.data) || data.data.length * 0.75 > 5 * 1024 * 1024)
-    fail(400, "الملف أكبر من ٥ ميجا أو تالف.", "The file is larger than 5 MB or damaged.");
+  if (!/^[A-Za-z0-9+/]+=*$/.test(data.data) || data.data.length * 0.75 > 3 * 1024 * 1024)
+    fail(400, "الملف أكبر من ٣ ميجا أو تالف.", "The file is larger than 3 MB or damaged.");
   const signature = { "application/pdf": "JVBER", "image/png": "iVBOR", "image/jpeg": "/9j/", "image/webp": "UklGR" };
   if (!data.data.startsWith(signature[data.type]))
     fail(400, "نوع الملف مش مطابق.", "The file does not match its type.");

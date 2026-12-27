@@ -185,10 +185,59 @@ route("POST", "/admin/assign", "admin", async (c) => {
 });
 
 route("GET", "/admin/users", "admin", async (c) =>
-  (await c.store.find<{ id: string; name: string; email: string; role: string; isAuthor: boolean }>("users")).map(
-    ({ id, name, email, role, isAuthor }) => ({ id, name, email, role: isAuthor ? "author" : role }),
-  ),
+  (await c.store.find<User>("users")).map(({ id, name, email, role, isAuthor, publisherId }) => ({
+    id,
+    name,
+    email,
+    publisherId,
+    role: isAuthor ? "author" : role,
+  })),
 );
+
+/** Stops an approved publisher or author at any time. Their books or posts disappear from view. */
+route("POST", "/admin/suspend", "admin", async (c) => {
+  const data = input(c, z.object({ kind: z.enum(["publisher", "author"]), id: text(40), reason: text(300, 2) }));
+  if (data.kind === "publisher") {
+    const p = await c.store.get<Publisher>("publishers", data.id);
+    if (!p || p.status !== "approved") return notFound();
+    await c.store.update("publishers", p.id, { status: "rejected", reason: data.reason });
+    await notify(c, [p.ownerId], "orders", `اتوقف ظهور ${p.name}: ${data.reason}`, `${p.name} was suspended: ${data.reason}`, "/");
+  } else {
+    const user = await c.store.get<User>("users", data.id);
+    if (!user?.isAuthor) return notFound();
+    await c.store.update("users", user.id, { isAuthor: false });
+    await c.store.update("applications", user.id, { status: "rejected", reason: data.reason });
+    await notify(c, [user.id], "community", `اتوقف حساب الكاتب: ${data.reason}`, `Author account suspended: ${data.reason}`, "/settings");
+  }
+  return {};
+});
+
+/** Removes the made-up publishers, books and accounts that were used to try the app. */
+route("POST", "/admin/remove-samples", "admin", async (c) => {
+  const houses = (await c.store.find<Publisher>("publishers")).filter((p) => p.id.startsWith("demo-"));
+  const bookIds = new Set<string>();
+  for (const p of houses) {
+    for (const book of await c.store.find<Book>("books", { publisherId: p.id })) {
+      bookIds.add(book.id);
+      await c.store.remove("books", book.id);
+    }
+    for (const booth of p.booths) await c.store.remove("claims", `${booth.hall}:${booth.code}`);
+    for (const event of await c.store.find("fairEvents", { publisherId: p.id })) await c.store.remove("fairEvents", event.id);
+    await c.store.remove("publishers", p.id);
+  }
+  const accounts = (await c.store.find<User>("users")).filter(
+    (u) => u.email.endsWith("@demo.bookverse") && u.role !== "admin",
+  );
+  const gone = new Set(accounts.map((u) => u.id));
+  for (const name of ["sessions", "posts", "shelves", "wishlist", "cart", "circles"])
+    for (const row of await c.store.find<{ id: string; userId?: string; bookId?: string; ownerId?: string }>(name))
+      if (gone.has(row.userId ?? row.ownerId ?? "") || bookIds.has(row.bookId ?? "")) await c.store.remove(name, row.id);
+  for (const user of accounts) {
+    await c.store.remove("users", user.id);
+    await c.store.remove("emails", user.email);
+  }
+  return { publishers: houses.length, books: bookIds.size };
+});
 
 route("GET", "/admin/publishers", "admin", async (c) =>
   (await c.store.find<Publisher>("publishers", { status: "approved" })).map(({ id, name, booths }) => ({

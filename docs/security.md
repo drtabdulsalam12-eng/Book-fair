@@ -13,12 +13,12 @@
 | 09 | CSP | Set in the page; the API sends its own. |
 | 10 | Framing | The API sends `X-Frame-Options: DENY`. Pages cannot send headers, so the app does not start inside a frame. |
 | 11 | Headers | API: HSTS, `nosniff`, frame and referrer policy. Pages: CSP and referrer meta tags only. |
-| 12 | Cookies | None are used. The session token is kept by the app and expires after seven days. |
+| 12 | Cookies | None are used. The session token is kept by the app and expires after 90 days or on sign-out. |
 | 13 | Updates | Dependabot weekly, `npm audit` in CI. |
 | 14 | Unused parts | The outside AI service and its key were removed. |
 | 15 | Pirated code | All packages come from the npm registry. |
 | 16 | Queries | Input is validated, query values are plain strings, filters are never taken from the client as objects. |
-| 17 | Uploads | Type and first bytes checked, 5 MB, 40 files per account, readable by the owner and the administrator. |
+| 17 | Uploads | Type and first bytes checked, 3 MB (photos are reduced on the device first), 40 files per account, readable by the owner and the administrator. |
 | 18 | Errors | Visitors get a short message; details stay in the server log. |
 | 19 | Backups | `npm run backup --workspace @bookverse/backend`, see below. |
 | 20 | SPF, DMARC | Needs your own mail domain, see below. |

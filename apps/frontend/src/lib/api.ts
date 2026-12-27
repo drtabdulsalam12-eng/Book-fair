@@ -78,8 +78,19 @@ export const fileToBase64 = (file: Blob) =>
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+/** Phone photos are large; they are reduced on the device before being sent. */
+async function shrink(file: File) {
+  if (file.size <= 1024 * 1024) return file;
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+  const canvas = Object.assign(document.createElement("canvas"), { width: image.width * scale, height: image.height * scale });
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+  return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+}
 export async function upload(kind: "doc" | "pdf" | "ticket", file: File) {
-  if (file.size > 5 * 1024 * 1024) throw new RequestError(tr("أقصى حجم ٥ ميجا.", "5 MB at most."), 400);
+  if (file.type.startsWith("image/")) file = await shrink(file);
+  if (file.size > 3 * 1024 * 1024) throw new RequestError(tr("أقصى حجم ٣ ميجا.", "3 MB at most."), 400);
   return api<{ id: string; name: string }>("POST", "/files", {
     kind,
     name: file.name.slice(0, 150),

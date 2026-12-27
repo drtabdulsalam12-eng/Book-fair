@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, hasSession, isDemo, setToken } from "./lib/api";
-import { AppContext, defaultAccess, useRoute, useStored, type Me, type Spot } from "./lib/app";
+import { AppContext, defaultAccess, go, useRoute, useStored, type Me, type Spot } from "./lib/app";
 import { tr } from "./lib/i18n";
-import { Admin } from "./screens/admin";
+import { Admin, adminSections } from "./screens/admin";
 import { Assistant, Scan } from "./screens/assistant";
 import {
   AuthorApply,
@@ -47,7 +47,14 @@ import { Reader } from "./screens/reader";
 import { Icon } from "./ui/icons";
 import { Skeleton } from "./ui/kit";
 
-function Nav({ me, path }: { me: Me | null; path: string }) {
+function Nav({ me, path, phoneOnly, signOut }: { me: Me | null; path: string; phoneOnly: boolean; signOut(): void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", escape);
+    return () => removeEventListener("keydown", escape);
+  }, []);
   const house = me?.role === "publisher_owner" || me?.role === "publisher_staff";
   const owner = me?.role === "publisher_owner";
   const can = (p: string) => owner || me?.permissions.includes(p as never);
@@ -56,35 +63,72 @@ function Nav({ me, path }: { me: Me | null; path: string }) {
   const settings = ["/settings", "gear", tr("الإعدادات", "Settings")];
   const ai = (to: string) => [to, "chat", "AI"];
   const products = can("books") || can("import") || can("availability") ? "/house/catalogue" : can("orders") ? "/house/orders" : "";
+  const map = ["/map", "map", tr("الخريطة", "Map")];
+  const scan = ["/scan", "camera", tr("امسح غلاف", "Scan a cover")];
   const items = !me
-    ? [home, ["/search", "search", tr("البحث", "Search")], ["/map", "map", tr("الخريطة", "Map")]]
+    ? [home, ["/search", "search", tr("البحث", "Search")], map, ["/login", "people", tr("تسجيل الدخول", "Sign in")]]
     : me.role === "admin"
-      ? [["/admin", "chart", tr("الإدارة", "Admin")], ai("/assistant"), settings]
+      ? [
+          ...adminSections().map(([id, name]) => [`/admin/${id}`, "chart", name]),
+          community,
+          ai("/assistant"),
+          scan,
+          settings,
+        ]
       : house
         ? [
             home,
             community,
             products && [products, "orders", tr("المنتجات والطلبات", "Products")],
             ai("/assistant"),
+            scan,
+            map,
             settings,
             owner && ["/house/team", "people", tr("الموظفين", "Staff")],
           ]
-        : [home, community, ["/shelves", "shelf", tr("رفوفي", "Shelves")], ai("/assistant"), settings];
+        : [home, community, ["/shelves", "shelf", tr("رفوفي", "Shelves")], ai("/assistant"), scan, map, settings];
   const current = (to: string) =>
     to === "/"
       ? path === "/" || path.startsWith("/book/") || (Boolean(me) && path === "/search")
       : to === "/house/catalogue" || to === "/house/orders"
         ? path.startsWith("/house/orders") || path.startsWith("/house/catalogue") || path.startsWith("/house/book") || path === "/house/import"
         : path.startsWith(to);
+  const entries = items.filter(Boolean) as string[][];
+  const here = entries.find(([to]) => current(to))?.[2];
   return (
-    <nav className="nav" aria-label={tr("التنقل", "Navigation")}>
-      {(items.filter(Boolean) as string[][]).map(([to, icon, text]) => (
-        <a key={to} href={`#${to}`} aria-current={current(to) ? "page" : undefined}>
-          <Icon name={icon} />
-          {text}
-        </a>
-      ))}
-    </nav>
+    <>
+      <div className="menubar">
+        <button
+          className="iconbtn"
+          aria-expanded={open}
+          aria-controls="menu"
+          aria-label={tr("القائمة", "Menu")}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="menu" size={26} />
+        </button>
+        <span>{here}</span>
+      </div>
+      {open && <div className="shade" onClick={() => setOpen(false)} />}
+      <nav id="menu" className={`nav${open ? " open" : ""}${phoneOnly ? " phone" : ""}`} aria-label={tr("التنقل", "Navigation")}>
+        <button className="shut" onClick={() => setOpen(false)}>
+          <Icon name="close" size={26} />
+          {tr("اقفل القائمة", "Close menu")}
+        </button>
+        {entries.map(([to, icon, text]) => (
+          <a key={to} href={`#${to}`} aria-current={current(to) ? "page" : undefined} onClick={() => setOpen(false)}>
+            <Icon name={icon} />
+            {text}
+          </a>
+        ))}
+        {me?.role === "admin" && (
+          <button onClick={signOut}>
+            <Icon name="back" />
+            {tr("خروج", "Sign out")}
+          </button>
+        )}
+      </nav>
+    </>
   );
 }
 
@@ -104,8 +148,9 @@ export default function App() {
   useEffect(() => {
     if (isDemo) void import("./lib/demo").then((d) => d.listenDemoMail((body) => setMail(body)));
     if (hasSession())
+      // A rejected token is cleared by api(); a slow or unreachable server must not sign anyone out.
       api<Me>("GET", "/me")
-        .then(setMe, () => setToken(""))
+        .then(setMe, () => {})
         .finally(() => setReady(true));
     const signedOut = () => setMe(null);
     const net = () => setOnline(navigator.onLine);
@@ -142,7 +187,8 @@ export default function App() {
 
   const entered = sessionStorage.getItem("bv.entered") === "1";
   const open = ["login", "join", "signup", "verify", "forgot", "staff", "privacy", "accessibility"];
-  const gate = !entered && !open.includes(first ?? "");
+  // A signed-in account goes straight in, however long the app was closed.
+  const gate = !me && !entered && !open.includes(first ?? "");
 
   const screen = (): ReactNode => {
     if (gate) return <Login />;
@@ -249,9 +295,18 @@ export default function App() {
     );
   };
 
+  // The admin pages have their own side bar on wide screens; phones use the menu there too.
+  const adminPage = me?.role === "admin" && (first === "admin" || !first);
+  const signOut = async () => {
+    await api("POST", "/auth/logout").catch(() => {});
+    setToken("");
+    setMe(null);
+    go("/login");
+  };
   const bare =
     gate ||
-    ["login", "join", "signup", "welcome", "verify", "forgot", "staff", "read", "admin"].includes(first) ||
+    ["login", "join", "signup", "welcome", "verify", "forgot", "staff", "read"].includes(first) ||
+    (first === "admin" && !adminPage) ||
     (!me && !["", "search", "map", "book", "privacy", "accessibility"].includes(first ?? ""));
   return (
     <AppContext.Provider value={{ me, setMe, toast, version, refresh }}>
@@ -268,6 +323,7 @@ export default function App() {
           {tr("بدون إنترنت: نعرض آخر نسخة محفوظة.", "Offline: showing the last saved copy.")}
         </div>
       )}
+      {ready && !bare && <Nav me={me} path={first ? route.path : adminPage ? "/admin/publishers" : "/"} phoneOnly={Boolean(adminPage)} signOut={signOut} />}
       {ready ? (
         screen()
       ) : (
@@ -275,7 +331,6 @@ export default function App() {
           <Skeleton />
         </main>
       )}
-      {ready && !bare && <Nav me={me} path={route.path} />}
       {message && (
         <div className="toast" role="status">
           {message}

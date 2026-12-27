@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { distance } from "../../../backend/src/core/map";
 import type { Hall } from "../../../backend/src/core/types";
 import { api } from "../lib/api";
@@ -88,33 +88,63 @@ const PAGE_RANGES: [string, string, string][] = [
   ["250-", "أكتر من ٢٥٠", "Over 250"],
 ];
 
-const CategorySelect = ({ value, onChange }: { value: string; onChange(v: string): void }) => (
-  <Select
-    label={tr("التصنيف", "Category")}
-    value={value}
-    onChange={onChange}
-    options={categoryOptions()}
-    empty={tr("كل التصنيفات", "All categories")}
-  />
-);
+const VRHall = lazy(() => import("../ui/vr"));
+
+/** One drop-down list for each way of narrowing the books. */
+function Filters({ query, onChange }: { query: URLSearchParams; onChange(next: URLSearchParams): void }) {
+  const set = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(query);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    onChange(next);
+  };
+  const pages = `${query.get("minPages") ?? ""}-${query.get("maxPages") ?? ""}`;
+  return (
+    <div className="filters">
+      <Select
+        label={tr("التصنيف", "Category")}
+        value={query.get("category") ?? ""}
+        onChange={(category) => set({ category })}
+        options={categoryOptions()}
+        empty={tr("الكل", "All")}
+      />
+      <Select
+        label={tr("عدد الصفحات", "Pages")}
+        value={pages === "-" ? "" : pages.replace(/^-/, "0-")}
+        onChange={(v) => {
+          const [min, max] = v.split("-");
+          set({ minPages: min === "0" ? "" : (min ?? ""), maxPages: max ?? "" });
+        }}
+        options={PAGE_RANGES.map(([v, a, e]) => [v, tr(a, e)])}
+        empty={tr("الكل", "All")}
+      />
+      <Select
+        label={tr("اللغة", "Language")}
+        value={query.get("language") ?? ""}
+        onChange={(language) => set({ language })}
+        options={languageOptions()}
+        empty={tr("الكل", "All")}
+      />
+      <Select
+        label={tr("الترجمة", "Translation")}
+        value={query.get("translated") ?? ""}
+        onChange={(translated) => set({ translated })}
+        options={[
+          ["1", tr("مترجم", "Translated")],
+          ["0", tr("غير مترجم", "Not translated")],
+        ]}
+        empty={tr("الكل", "All")}
+      />
+    </div>
+  );
+}
 
 export function Home() {
   const { me } = useApp();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"" | "category" | "pages" | "language">("");
   const books = useData<BookView[]>("/books");
-  const options =
-    filter === "category"
-      ? categoryOptions()
-      : filter === "language"
-        ? languageOptions()
-        : PAGE_RANGES.map(([v, a, e]) => [v, tr(a, e)] as [string, string]);
-  const link = (value: string) => {
-    const [min, max] = value.split("-");
-    return filter === "pages"
-      ? `#/search?minPages=${min === "0" ? "" : min}&maxPages=${max}`
-      : `#/search?${filter}=${value}`;
-  };
   return (
     <>
       <TopBar />
@@ -137,33 +167,7 @@ export function Home() {
             />
           </div>
         </form>
-        <CategorySelect value="" onChange={(v) => v && go(`/search?category=${v}`)} />
-        <div className="chips">
-          {(
-            [
-              ["pages", tr("عدد الصفحات", "Pages")],
-              ["language", tr("اللغة", "Language")],
-            ] as const
-          ).map(([id, text]) => (
-            <button
-              key={id}
-              className="chip"
-              aria-pressed={filter === id}
-              onClick={() => setFilter(filter === id ? "" : id)}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-        {filter && (
-          <div className="chips box">
-            {options.map(([v, text]) => (
-              <a key={v} className="chip" href={link(v)}>
-                {text}
-              </a>
-            ))}
-          </div>
-        )}
+        <Filters query={new URLSearchParams()} onChange={(next) => go(`/search?${next}`)} />
 
         <h2>{tr("وصل حديثاً", "New arrivals")}</h2>
         {books.loading ? (
@@ -233,18 +237,6 @@ export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Sp
   const away = (b: BookView) =>
     Math.min(...(b.publisher?.booths.map((x) => distance(halls ?? [], spot, x)) ?? [Infinity]));
   const list = nearest ? [...(results.data ?? [])].sort((a, b) => away(a) - away(b)) : results.data;
-  const chips = [
-    query.get("category") && ["category", categoryName(query.get("category")!)],
-    query.get("language") && ["language", languageName(query.get("language")!)],
-    query.get("minPages") && [
-      "minPages",
-      tr(`من ${num(Number(query.get("minPages")))} صفحة`, `from ${query.get("minPages")} pages`),
-    ],
-    query.get("maxPages") && [
-      "maxPages",
-      tr(`لحد ${num(Number(query.get("maxPages")))} صفحة`, `up to ${query.get("maxPages")} pages`),
-    ],
-  ].filter(Boolean) as [string, string][];
   return (
     <main>
       <Back
@@ -271,14 +263,7 @@ export function SearchScreen({ query, spot }: { query: URLSearchParams; spot: Sp
           </form>
         }
       />
-      <CategorySelect value={query.get("category") ?? ""} onChange={(v) => set("category", v)} />
-      <div className="chips">
-        {chips.map(([key, text]) => (
-          <button key={key} className="chip" onClick={() => set(key, "")}>
-            {text} ×
-          </button>
-        ))}
-      </div>
+      <Filters query={query} onChange={(next) => go(`/search?${next}`)} />
       {results.loading ? (
         <>
           <p className="muted">{tr("بنجيب الكتب من المعرض…", "Looking through the fair…")}</p>
@@ -527,7 +512,7 @@ export function MapScreen({ query }: { query: URLSearchParams }) {
   const [access] = useStored("bv.access", defaultAccess);
   const [hallId, setHallId] = useState(query.get("hall") ?? spot?.hall ?? "1");
   const [to, setTo] = useState(query.get("to") ?? "");
-  const [three, setThree] = useState(false);
+  const [vr, setVr] = useState(query.get("vr") === "1");
   const { run } = useAction();
   const { toast } = useApp();
   const hall = halls?.find((h) => h.id === hallId) ?? halls?.[0];
@@ -575,11 +560,11 @@ export function MapScreen({ query }: { query: URLSearchParams }) {
         title={tr("الخريطة", "Map")}
         aside={
           <span className="segmented">
-            <button aria-pressed={!three} onClick={() => setThree(false)}>
+            <button aria-pressed={!vr} onClick={() => setVr(false)}>
               2D
             </button>
-            <button aria-pressed={three} onClick={() => setThree(true)}>
-              3D
+            <button aria-pressed={vr} onClick={() => setVr(true)}>
+              VR
             </button>
           </span>
         }
@@ -599,10 +584,23 @@ export function MapScreen({ query }: { query: URLSearchParams }) {
           </button>
         ))}
       </div>
-      <HallMap hall={hall} from={spot} to={to} wished={wished} three={three} onPick={setTo} />
+      {vr ? (
+        <Suspense fallback={<Skeleton rows={2} />}>
+          <VRHall
+            hall={hall}
+            from={spot}
+            to={to}
+            wished={wished}
+            names={Object.fromEntries(hall.booths.map((b) => [b.code, owner(b.code)?.name ?? ""]))}
+            onPick={setTo}
+          />
+        </Suspense>
+      ) : (
+        <HallMap hall={hall} from={spot} to={to} wished={wished} onPick={setTo} />
+      )}
       <p>
         <small>
-          {three ? tr("اسحب لتدوير العرض. ", "Drag to rotate. ") : ""}
+          {vr ? tr("اسحب عشان تبص حواليك، ودوس على الجناح تختاره. ", "Drag to look around, tap a booth to choose it. ") : ""}
           {tr(
             "الوردي فيه كتب من أمنياتك. التخطيط تقريبي وليس خريطة المنظمين الرسمية.",
             "Pink booths have wishlist books. This layout is approximate, not the organisers' plan.",

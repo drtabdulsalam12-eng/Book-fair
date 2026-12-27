@@ -21,7 +21,7 @@ When the site is built without `VITE_API_BASE_URL`, the same rules run in the br
 |---|---|
 | Guest | search, books, map, publishers, community (read) |
 | Reader | wishlist, shelves, cart and reservations, tickets, community, assistant |
-| Author | a reader, approved by the administrator: signings, author page |
+| Author | a reader who sends an application; active at once, the administrator can suspend |
 | Publisher owner | catalogue, Excel import, reservations, offers, events, staff and their permissions |
 | Publisher staff | only the permissions the owner chose |
 | Administrator | approvals, hall maps, moderation, PDF review, anonymous statistics |
@@ -65,3 +65,5 @@ Security notes: `docs/security.md`.
 - Alerts show while the app is open. There is no background push.
 - Not built: Google sign-in, SMS codes, augmented reality, in-app payment, reading circles with their own feed.
 - See `docs/excel-import.md` for the spreadsheet format.
+
+Sample books are not added to a real database. Set `SEED_SAMPLES=1` only on a test server.

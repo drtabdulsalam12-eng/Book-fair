@@ -17,6 +17,8 @@ const sections = () => [
   ["stats", tr("التحليلات", "Analytics")],
 ];
 
+export { sections as adminSections };
+
 export function Admin({ section = "publishers" }: { section?: string }) {
   const { setMe } = useApp();
   const queue = useData("/admin/queue");
@@ -40,6 +42,7 @@ export function Admin({ section = "publishers" }: { section?: string }) {
             {size[id] ? ` (${num(size[id])})` : ""}
           </a>
         ))}
+        <a href="#/community">{tr("المجتمع", "Community")}</a>
         <a href="#/assistant">AI</a>
         <a href="#/settings">{tr("الإعدادات", "Settings")}</a>
         <button
@@ -66,7 +69,10 @@ export function Admin({ section = "publishers" }: { section?: string }) {
         ) : !queue.data ? (
           <Skeleton />
         ) : (
-          <Queue section={section} data={queue.data} />
+          <>
+            <Queue section={section} data={queue.data} />
+            {section === "publishers" && <Approved />}
+          </>
         )}
       </main>
     </div>
@@ -113,6 +119,54 @@ function FileLink({ id, name }: { id: string; name: string }) {
   );
 }
 
+function Suspend({ kind, id, name }: { kind: "publisher" | "author"; id: string; name: string }) {
+  const { busy, run } = useAction();
+  return (
+    <button
+      className="btn danger small"
+      disabled={busy}
+      onClick={() => {
+        const reason = prompt(tr(`سبب إيقاف ${name}؟ هيوصل لصاحب الحساب.`, `Why suspend ${name}? They will see this.`))?.trim();
+        if (reason) void run(() => api("POST", "/admin/suspend", { kind, id, reason }), tr("اتوقف.", "Suspended."));
+      }}
+    >
+      {tr("إيقاف", "Suspend")}
+    </button>
+  );
+}
+
+function Approved() {
+  const { data } = useData<{ id: string; name: string }[]>("/admin/publishers");
+  const { busy, run } = useAction();
+  return (
+    <>
+      <h2>{tr("دور النشر الظاهرة", "Visible publishers")}</h2>
+      {data?.map((p) => (
+        <div key={p.id} className="line">
+          <span>
+            <b>{p.name}</b>
+            {p.id.startsWith("demo-") && <small>{tr("بيانات تجريبية", "Sample data")}</small>}
+          </span>
+          <Suspend kind="publisher" id={p.id} name={p.name} />
+        </div>
+      ))}
+      {data && !data.length && <p className="muted">{tr("لسه مفيش دور.", "None yet.")}</p>}
+      {data?.some((p) => p.id.startsWith("demo-")) && (
+        <button
+          className="btn danger"
+          disabled={busy}
+          onClick={() => {
+            if (confirm(tr("هتتمسح كل الدور والكتب التجريبية نهائياً. متأكد؟", "Delete all sample publishers and books for good?")))
+              void run(() => api("POST", "/admin/remove-samples"), tr("اتمسحت البيانات التجريبية.", "Sample data removed."));
+          }}
+        >
+          {tr("امسح البيانات التجريبية", "Remove sample data")}
+        </button>
+      )}
+    </>
+  );
+}
+
 function Accounts() {
   const { data } = useData<{ id: string; name: string; email: string; role: string }[]>("/admin/users");
   return (
@@ -124,6 +178,7 @@ function Accounts() {
             <small>{u.email}</small>
           </span>
           <small>{u.role}</small>
+          {u.role === "author" && <Suspend kind="author" id={u.id} name={u.name} />}
         </div>
       ))}
     </>

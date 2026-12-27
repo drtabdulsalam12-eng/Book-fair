@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  menu: "M4 6h16M4 12h16M4 18h16",
   house: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
   save: "M7 4h10v16l-5-4-5 4V4Z",
   link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",

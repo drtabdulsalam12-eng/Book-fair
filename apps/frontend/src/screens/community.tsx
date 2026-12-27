@@ -105,7 +105,7 @@ export function Community() {
   return (
     <main>
       <Title>{tr("المجتمع", "Community")}</Title>
-      {(me?.isAuthor || (me && ["publisher_owner", "publisher_staff"].includes(me.role) && (me.role === "publisher_owner" || me.permissions.includes("posts" as never)))) && (
+      {(me?.isAuthor || me?.role === "admin" || (me && ["publisher_owner", "publisher_staff"].includes(me.role) && (me.role === "publisher_owner" || me.permissions.includes("posts" as never)))) && (
       <button
         className="btn"
         onClick={() => (me ? setWriting(true) : go("/login"))}

@@ -51,11 +51,6 @@ export function Login() {
   const signIn = useSignIn();
   const { busy, run } = useAction();
   const { setMe, refresh } = useApp();
-  const demo = (email: string) =>
-    run(async () => {
-      const { DEMO_PASSWORD } = await import("../lib/demo");
-      signIn(await api("POST", "/auth/login", { login: email, password: DEMO_PASSWORD }));
-    });
   return (
     <main className="auth">
       <div className="topbar">
@@ -128,7 +123,7 @@ export function Join() {
       "/signup/publisher",
       tr("دار نشر", "Publisher"),
       tr("أدِر كتالوج دارك، وأجنحتها وفروعها.", "Manage your catalogue, booths and branches."),
-      tr("يتفعّل بعد رفع بيانات الدار", "Active once details are sent"),
+      tr("يحتاج مراجعة قبل التفعيل", "Reviewed before activation"),
     ],
     [
       "/staff",
@@ -810,7 +805,7 @@ function Documents() {
       <label>
         <b>{label}</b>
         <br />
-        <small>{files[kind]?.name ?? tr("PDF أو صورة، حتى ٥ ميجا", "PDF or image, up to 5 MB")}</small>
+        <small>{files[kind]?.name ?? tr("PDF أو صورة، حتى ٣ ميجا", "PDF or image, up to 3 MB")}</small>
         <input
           type="file"
           accept="application/pdf,image/png,image/jpeg"
@@ -851,7 +846,7 @@ function Documents() {
           run(() => api("POST", "/house/submit", { license: files.license.id, idCard: files.idCard.id, rights, terms }))
         }
       >
-        {tr("تفعيل الحساب", "Activate")}
+        {tr("إرسال للمراجعة", "Send for review")}
       </button>
     </>
   );
