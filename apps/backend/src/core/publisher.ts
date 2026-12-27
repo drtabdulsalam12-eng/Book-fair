@@ -379,6 +379,10 @@ route("POST", "/house/invites", "user", async (c) => {
     expires: c.now() + 24 * 3600_000,
     used: false,
   });
+  // Also mailed to the owner; the code stays on screen, so a mail failure does not block the invite.
+  await c
+    .sendEmail(me(c).email, "كود دعوة عامل جديد في BOOKVERSE", `الكود: ${code}\nادّيه للعامل. صالح 24 ساعة ويتستخدم مرة واحدة.`)
+    .catch(() => false);
   return { code: `${code.slice(0, 3)}-${code.slice(3)}` };
 });
 route("GET", "/house/staff", "user", async (c) => {
