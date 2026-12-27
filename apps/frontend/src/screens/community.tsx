@@ -34,7 +34,7 @@ export function PostCard({ post }: { post: any }) {
       {post.book && (
         <a className="postbook" href={`#/book/${post.book.id}`}>
           <Cover book={post.book} />
-          <span>«{post.book.title}»</span>
+          <span className="book-title">«{post.book.title}»</span>
         </a>
       )}
       <footer>

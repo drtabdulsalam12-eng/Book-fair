@@ -74,7 +74,8 @@ button.line, a.line { cursor: pointer; }
 .row { display: flex; align-items: center; gap: .6rem; border-bottom: 1px dotted var(--line); padding: .8rem 0; }
 .row-main { flex: 1; min-width: 0; display: flex; gap: .9rem; align-items: center; text-decoration: none; }
 .row-main > span:last-child { display: flex; flex-direction: column; min-width: 0; }
-.book-title { font: 700 1.15rem/1.6 var(--head); }
+/* Book names stay in plain Amiri, wherever they appear. */
+.book-title { font: 400 1.25rem/1.6 var(--serif); } h1.book-title.big { font-size: 1.9rem; }
 .plate { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 3.6rem; min-height: 3.6rem; border: 1.5px solid var(--brown); border-radius: .6rem; background: var(--card); }
 .plate b { font: 700 1.2rem/1.2 var(--serif); direction: ltr; } .plate small { font-size: .65rem; }
 .box { border: 1.5px solid var(--brown); background: var(--card); border-radius: .9rem; padding: .9rem 1rem; margin-block: .7rem; }
@@ -83,7 +84,7 @@ a.box { display: block; text-decoration: none; }
 .dashed { border-style: dashed; background: transparent; }
 
 .cover { width: 8.5rem; aspect-ratio: 2 / 2.9; flex: none; background: #593a25; color: #f4eddd; border-radius: .3rem .6rem .6rem .3rem; border-inline-start: .5rem solid #00000040; padding: .7rem; display: flex; flex-direction: column; justify-content: space-between; text-align: center; overflow: hidden; }
-.cover b { font: 700 1.05rem/1.6 var(--head); } .cover small { color: #d8c299; font-size: .7rem; }
+.cover b { font: 400 1.1rem/1.6 var(--serif); } .cover small { color: #d8c299; font-size: .7rem; }
 .cover.small { width: 3.2rem; padding: .2rem; } .cover.small small, .cover.small b { display: none; }
 .c-novel { background: #7a5336; } .c-history { background: #6d492f; } .c-science { background: #3a291f; } .c-children { background: #8a6a3f; } .c-poetry, .c-arts { background: #6b3f33; }
 .facts { margin: 1rem 0; } .facts div { display: flex; align-items: baseline; gap: .5rem; } .facts div::before { content: ""; flex: 1; border-bottom: 1px dotted var(--line); order: 2; }

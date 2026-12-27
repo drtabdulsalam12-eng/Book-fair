@@ -176,7 +176,7 @@ export function Home() {
               <article key={b.id}>
                 <a href={`#/book/${b.id}`}>
                   <Cover book={b} />
-                  <b>{b.title}</b>
+                  <b className="book-title">{b.title}</b>
                   <span>{b.author}</span>
                   <Score book={b} />
                 </a>
@@ -353,7 +353,7 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
         <div className="box flex" style={{ border: 0, background: "none", padding: 0 }}>
           <Cover book={book} />
           <div className="grow">
-            <h1>{book.title}</h1>
+            <h1 className="book-title big">{book.title}</h1>
             <p>{book.author}</p>
             {me ? <a href={`#/publisher/${book.publisherId}`}>{book.publisher?.name}</a> : <span>{book.publisher?.name}</span>}
             <p>
@@ -473,7 +473,7 @@ export function BookScreen({ id, spot }: { id: string; spot: Spot }) {
         <Sheet title={tr("احجز الكتاب", "Reserve")} onClose={() => setQty(0)}>
           <div className="line">
             <span>
-              <b>{book.title}</b>
+              <b className="book-title">{book.title}</b>
               <small>{book.publisher?.name}</small>
             </span>
             <span className="actions">

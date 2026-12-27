@@ -314,7 +314,7 @@ export function Shelves() {
       )}
       {edit && (
         <Sheet title={tr("حدّث تقدمك", "Your progress")} onClose={() => setEdit(null)}>
-          <p>{edit.book.title}</p>
+          <p className="book-title">{edit.book.title}</p>
           <Field
             label={tr(`الصفحة (من ${num(edit.book.pages)})`, `Page (of ${edit.book.pages})`)}
             type="number"
@@ -362,7 +362,7 @@ export function Shelves() {
       )}
       {rate && (
         <Sheet title={tr("قيّم الكتاب", "Rate the book")} onClose={() => setRate(null)}>
-          <p>{rate.book.title}</p>
+          <p className="book-title">{rate.book.title}</p>
           <Stars value={stars} onChange={setStars} label={tr("التقييم", "Rating")} />
           <p>
             <small>{tr("التقييم بالنجوم فقط.", "Stars only.")}</small>
