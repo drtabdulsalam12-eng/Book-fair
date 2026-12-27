@@ -449,7 +449,7 @@ export { permissionNames };
 
 export function StaffJoin() {
   const [code, setCode] = useState("");
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", phone: "" });
   const [invite, setInvite] = useState<any>(null);
   const { busy, run } = useAction();
   const signIn = useSignIn();
@@ -515,6 +515,14 @@ export function StaffJoin() {
             value={form.password}
             onChange={(password) => setForm({ ...form, password })}
             minLength={8}
+            required
+          />
+          <Field
+            label={tr("رقم الموبايل", "Mobile")}
+            type="tel"
+            value={form.phone}
+            onChange={(phone) => setForm({ ...form, phone })}
+            placeholder="01XXXXXXXXX"
             required
           />
           <button className="btn" disabled={busy}>

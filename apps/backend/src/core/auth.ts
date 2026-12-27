@@ -297,7 +297,7 @@ route("GET", "/invites/:code", "public", async (c) => {
   };
 });
 route("POST", "/invites/:code/join", "public", async (c) => {
-  const data = input(c, z.object({ name: text(80, 2), email, password, phone: optional(15) }));
+  const data = input(c, z.object({ name: text(80, 2), email, password, phone }));
   const row = await invite(c, c.params.code);
   if (!(await c.store.update("invites", row.id, { used: true }, { used: false })))
     fail(409, "الكود اتستخدم.", "The code has been used.");
@@ -307,6 +307,7 @@ route("POST", "/invites/:code/join", "public", async (c) => {
       {
         name: data.name,
         email: data.email,
+        phone: data.phone,
         role: "publisher_staff",
         publisherId: row.publisherId,
         boothId: row.boothId,
