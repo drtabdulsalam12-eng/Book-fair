@@ -127,6 +127,29 @@ for (const [kind, collection] of [
   });
 }
 
+/** Only the writer may change or remove a comment. */
+async function ownComment(c: Ctx) {
+  const comment = await c.store.get<Comment>("comments", c.params.id);
+  if (!comment || comment.hidden) return notFound();
+  if (comment.userId !== me(c).id) forbidden();
+  return comment;
+}
+
+route("PATCH", "/comments/:id", "user", async (c) => {
+  const comment = await ownComment(c);
+  await c.store.update("comments", comment.id, input(c, z.object({ text: text(2000) })));
+  return {};
+});
+
+route("DELETE", "/comments/:id", "user", async (c) => {
+  const comment = await ownComment(c);
+  await c.store.update("comments", comment.id, { hidden: true });
+  // Replies go with it, so the count matches what is shown.
+  for (const reply of await c.store.find<Comment>("comments", { parentId: comment.id }))
+    await c.store.update("comments", reply.id, { hidden: true });
+  return {};
+});
+
 route("POST", "/posts/:id/comments", "user", async (c) => {
   const user = me(c);
   const post = await visiblePost(c, c.params.id);

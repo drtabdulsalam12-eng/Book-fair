@@ -289,19 +289,7 @@ export function PostScreen({ id }: { id: string }) {
             .filter((r: any) => !r.parentId)
             .flatMap((r: any) => [r, ...post.replies.filter((x: any) => x.parentId === r.id)])
             .map((r: any) => (
-              <div key={r.id} className={`post ${r.parentId ? "reply" : ""}`}>
-                <header>
-                  <b>{r.author.name}</b>
-                  <small>{when(r.createdAt)}</small>
-                </header>
-                <p>{r.text}</p>
-                {me && (
-                  <footer>
-                    <button onClick={() => setParent(r)}>{tr("رد", "Reply")}</button>
-                    {!r.mine && <button onClick={() => setReport(r.id)}>{tr("إبلاغ", "Report")}</button>}
-                  </footer>
-                )}
-              </div>
+              <Reply key={r.id} comment={r} signedIn={Boolean(me)} onReply={() => setParent(r)} onReport={() => setReport(r.id)} />
             ))}
           {me ? (
             <>
@@ -471,5 +459,67 @@ export function Events() {
         <Empty title={tr("لسه مفيش فعاليات", "No events yet")} />
       )}
     </main>
+  );
+}
+
+function Reply({ comment: r, signedIn, onReply, onReport }: { comment: any; signedIn: boolean; onReply(): void; onReport(): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
+  const { busy, run } = useAction();
+  const copy = () => run(() => navigator.clipboard.writeText(r.text), tr("اتنسخ.", "Copied."));
+  const action = (icon: string, label: string, onClick: () => void) => (
+    <button type="button" aria-label={label} title={label} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  );
+  return (
+    <div className={`post ${r.parentId ? "reply" : ""}`}>
+      <header>
+        <b>{r.author.name}</b>
+        <small>{when(r.createdAt)}</small>
+      </header>
+      {draft === null ? (
+        <p>{r.text}</p>
+      ) : (
+        <>
+          <Area label={tr("عدّل تعليقك", "Edit your comment")} value={draft} onChange={setDraft} max={2000} />
+          <div className="chips">
+            <button
+              className="chip"
+              disabled={busy || !draft.trim()}
+              onClick={() =>
+                run(async () => {
+                  await api("PATCH", `/comments/${r.id}`, { text: draft });
+                  setDraft(null);
+                }, tr("اتعدّل.", "Saved."))
+              }
+            >
+              {tr("حفظ", "Save")}
+            </button>
+            <button className="chip" onClick={() => setDraft(null)}>
+              {tr("إلغاء", "Cancel")}
+            </button>
+          </div>
+        </>
+      )}
+      <footer>
+        {signedIn && action("chat", tr("رد", "Reply"), onReply)}
+        {action("copy", tr("نسخ", "Copy"), copy)}
+        {r.mine && action("pencil", tr("تعديل", "Edit"), () => setDraft(r.text))}
+        {r.mine && action("trash", tr("حذف", "Delete"), () => setSure(true))}
+        {signedIn && !r.mine && action("flag", tr("إبلاغ", "Report"), onReport)}
+      </footer>
+      {sure && (
+        <div className="chips">
+          <span>{tr("تحذف التعليق وردوده؟", "Delete this comment and its replies?")}</span>
+          <button className="chip" disabled={busy} onClick={() => run(() => api("DELETE", `/comments/${r.id}`), tr("اتحذف.", "Deleted."))}>
+            {tr("احذف", "Delete")}
+          </button>
+          <button className="chip" onClick={() => setSure(false)}>
+            {tr("لا", "No")}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
