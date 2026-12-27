@@ -50,12 +50,12 @@ export function Login() {
   const [password, setPassword] = useState("");
   const signIn = useSignIn();
   const { busy, run } = useAction();
-  const { me, setMe, refresh } = useApp();
-  const resume = () => {
-    sessionStorage.setItem("bv.entered", "1");
-    refresh();
-    go("/");
-  };
+  const { setMe, refresh } = useApp();
+  const demo = (email: string) =>
+    run(async () => {
+      const { DEMO_PASSWORD } = await import("../lib/demo");
+      signIn(await api("POST", "/auth/login", { login: email, password: DEMO_PASSWORD }));
+    });
   return (
     <main className="auth">
       <div className="topbar">
@@ -68,11 +68,6 @@ export function Login() {
       </div>
       <h1 className="brand">BOOKVERSE</h1>
       <p>{tr("ابحث عن كتابك، واعرف طريقك إليه داخل المعرض.", "Find your book and your way to it at the fair.")}</p>
-      {me && (
-        <button className="btn" onClick={resume}>
-          {tr(`كمّل باسم ${me.name}`, `Continue as ${me.name}`)}
-        </button>
-      )}
       <Form onSubmit={() => run(async () => signIn(await api("POST", "/auth/login", { login, password })))}>
         <Field
           label={tr("البريد أو رقم الموبايل", "Email or mobile")}
