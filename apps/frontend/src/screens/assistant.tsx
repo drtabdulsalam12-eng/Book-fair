@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { go, useApp, type BookView } from "../lib/app";
 import { lang, num, tr } from "../lib/i18n";
 import { Icon } from "../ui/icons";
-import { Back, BookRow, Field, Title } from "../ui/kit";
+import { BookRow, Field, Title, Tabs, Skeleton } from "../ui/kit";
 import { Heart } from "./fair";
 
 type Both = { ar: string; en: string };
@@ -24,7 +24,22 @@ function Typed({ text, live, onStep }: { text: string; live: boolean; onStep(): 
   return <p aria-label={text}>{all.slice(0, shown).join(" ")}</p>;
 }
 
-export function Assistant() {
+export function Assistant({ scanFirst = false }: { scanFirst?: boolean }) {
+  const [tab, setTab] = useState(scanFirst ? "scan" : "ask");
+  const tabs = (
+    <Tabs
+      tabs={[
+        ["ask", tr("اسأل", "Ask")],
+        ["scan", tr("امسح غلاف", "Scan a cover")],
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  );
+  return tab === "scan" ? <Scan tabs={tabs} /> : <Chat tabs={tabs} />;
+}
+
+function Chat({ tabs }: { tabs: ReactNode }) {
   const { me } = useApp();
   if (chat.owner !== me?.email) chat = { owner: me?.email ?? "", turns: [] };
   const [turns, setTurns] = useState(chat.turns);
@@ -85,6 +100,7 @@ export function Assistant() {
       ];
   return (
     <main className="chat">
+      {tabs}
       <div className="line">
         <span>
           <h1>{tr("المساعد", "Assistant")}</h1>
@@ -128,9 +144,6 @@ export function Assistant() {
               {tr(c.ar, c.en)}
             </button>
           ))}
-          <a className="chip" href="#/scan">
-            {tr("صوّر غلاف", "Scan a cover")}
-          </a>
         </div>
         <form
           className="search"
@@ -147,9 +160,6 @@ export function Assistant() {
             enterKeyHint="send"
             aria-label={tr("رسالتك", "Your message")}
           />
-          <a className="iconbtn" href="#/scan" aria-label={tr("امسح غلاف", "Scan a cover")}>
-            <Icon name="camera" />
-          </a>
           {Recognition && (
             <button type="button" className="iconbtn" onClick={listen} aria-label={tr("اتكلم", "Speak")}>
               <Icon name="mic" />
@@ -181,7 +191,7 @@ async function readCover(image: HTMLCanvasElement) {
   }
 }
 
-export function Scan() {
+function Scan({ tabs }: { tabs: ReactNode }) {
   const { me } = useApp();
   const [books, setBooks] = useState<BookView[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -219,7 +229,7 @@ export function Scan() {
   };
   return (
     <main>
-      <Back />
+      {tabs}
       <Title note={tr("صوّر الغلاف ونعرّفك الكتاب ومكانه.", "Photograph a cover to find the book.")}>
         {tr("امسح الغلاف", "Scan a cover")}
       </Title>
@@ -239,6 +249,7 @@ export function Scan() {
           <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
             <Icon name="camera" /> {busy ? tr("بنقرا الغلاف…", "Reading…") : tr("افتح الكاميرا", "Open camera")}
           </button>
+          {busy && <Skeleton />}
           <p>
             <small>
               {tr(

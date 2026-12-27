@@ -180,9 +180,6 @@ export function Home() {
           <a className="btn ghost" href="#/tickets">
             {tr("تذاكري", "My tickets")}
           </a>
-          <a className="btn ghost" href="#/scan">
-            {tr("امسح غلاف", "Scan a cover")}
-          </a>
         </div>
         )}
         <h2>{tr("وصل حديثاً", "New arrivals")}</h2>

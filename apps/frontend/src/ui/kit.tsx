@@ -247,20 +247,17 @@ export function Empty({ title, note, children }: { title: string; note?: string;
     </div>
   );
 }
-export const Skeleton = ({ rows = 4 }: { rows?: number }) => (
-  <div aria-busy="true" aria-label={tr("جاري التحميل", "Loading")}>
-    {Array.from({ length: rows }, (_, i) => (
-      <div key={i} className="skeleton">
-        <i />
-        <p>
-          <b />
-          <b />
-          <b />
-        </p>
-      </div>
-    ))}
+export const Skeleton = (_: { rows?: number }) => (
+  <div className="opening" role="status">
+    <div className="book">
+      <i />
+      <i />
+      <i />
+    </div>
+    {tr("بنفتح الكتاب…", "Opening the book…")}
   </div>
 );
+
 export function Problem({ message }: { message: string }) {
   return (
     <div className="empty" role="alert">

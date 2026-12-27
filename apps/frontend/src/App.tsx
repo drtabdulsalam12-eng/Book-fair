@@ -3,7 +3,7 @@ import { api, hasSession, isDemo, setToken } from "./lib/api";
 import { AppContext, defaultAccess, go, useRoute, useStored, type Me, type Spot } from "./lib/app";
 import { tr } from "./lib/i18n";
 import { Admin, adminSections } from "./screens/admin";
-import { Assistant, Scan } from "./screens/assistant";
+import { Assistant } from "./screens/assistant";
 import {
   AuthorApply,
   Forgot,
@@ -63,16 +63,13 @@ function Nav({ me, path, phoneOnly, signOut }: { me: Me | null; path: string; ph
   const settings = ["/settings", "gear", tr("الإعدادات", "Settings")];
   const ai = (to: string) => [to, "chat", "AI"];
   const products = can("books") || can("import") || can("availability") ? "/house/catalogue" : can("orders") ? "/house/orders" : "";
-  const map = ["/map", "map", tr("الخريطة", "Map")];
-  const scan = ["/scan", "camera", tr("امسح غلاف", "Scan a cover")];
   const items = !me
-    ? [home, ["/search", "search", tr("البحث", "Search")], map, ["/login", "people", tr("تسجيل الدخول", "Sign in")]]
+    ? [home, ["/search", "search", tr("البحث", "Search")], ["/login", "people", tr("تسجيل الدخول", "Sign in")]]
     : me.role === "admin"
       ? [
           ...adminSections().map(([id, name]) => [`/admin/${id}`, "chart", name]),
           community,
           ai("/assistant"),
-          scan,
           settings,
         ]
       : house
@@ -81,12 +78,10 @@ function Nav({ me, path, phoneOnly, signOut }: { me: Me | null; path: string; ph
             community,
             products && [products, "orders", tr("المنتجات والطلبات", "Products")],
             ai("/assistant"),
-            scan,
-            map,
             settings,
             owner && ["/house/team", "people", tr("الموظفين", "Staff")],
           ]
-        : [home, community, ["/shelves", "shelf", tr("رفوفي", "Shelves")], ai("/assistant"), scan, map, settings];
+        : [home, community, ["/shelves", "shelf", tr("رفوفي", "Shelves")], ai("/assistant"), settings];
   const current = (to: string) =>
     to === "/"
       ? path === "/" || path.startsWith("/book/") || (Boolean(me) && path === "/search")
@@ -208,7 +203,7 @@ export default function App() {
       case "assistant":
         return signedIn(<Assistant />);
       case "scan":
-        return signedIn(<Scan />);
+        return signedIn(<Assistant scanFirst />);
       case "community":
         return signedIn(<Community />);
       case "post":
