@@ -64,6 +64,9 @@ export function Login() {
   return (
     <main className="auth">
       <div className="topbar">
+        <a className="link" href="#/accessibility">
+          {tr("وضع ذوي الهمم", "Accessibility mode")}
+        </a>
         <button className="iconbtn lang" onClick={switchLang}>
           {lang === "ar" ? "EN" : "ع"}
         </button>
