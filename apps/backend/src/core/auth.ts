@@ -33,17 +33,37 @@ export async function userFromToken(c: Pick<Ctx, "store" | "now">, token: string
   return c.store.get<User>("users", row.userId);
 }
 
-async function sendCode(c: Ctx, address: string, purpose: "verify" | "reset") {
+type Purpose = "verify" | "reset" | "login";
+const SUBJECTS: Record<Purpose, string> = {
+  verify: "كود تأكيد بريدك في BOOKVERSE",
+  reset: "كود تعيين كلمة سر جديدة",
+  login: "كود الدخول لحسابك في BOOKVERSE",
+};
+
+/** At most eight codes an hour for one address, so nobody can flood an inbox or keep guessing. */
+async function throttle(c: Ctx, address: string) {
+  const id = await sha256(address);
+  const row = await c.store.get<{ id: string; count: number; until: number }>("throttles", id);
+  if (row && row.until > c.now()) {
+    if (row.count >= 8) fail(429, "طلبت أكواد كتير. جرّب بعد ساعة.", "Too many codes. Try again in an hour.");
+    await c.store.update("throttles", id, { count: row.count + 1 });
+    return;
+  }
+  await c.store.remove("throttles", id);
+  await c.store.insert("throttles", { id, count: 1, until: c.now() + 3600_000 });
+}
+
+async function sendCode(c: Ctx, address: string, purpose: Purpose) {
+  await throttle(c, address);
   const code = randomCode(6, "0123456789");
   const id = `${purpose}:${address}`;
   await c.store.remove("codes", id);
   await c.store.insert("codes", { id, hash: await sha256(code), expires: c.now() + CODE_MS, tries: 0 });
-  const subject = purpose === "verify" ? "كود تأكيد بريدك في BOOKVERSE" : "كود تعيين كلمة سر جديدة";
-  const sent = await c.sendEmail(address, subject, `الكود: ${code}\nصالح لمدة 15 دقيقة.`);
+  const sent = await c.sendEmail(address, SUBJECTS[purpose], `الكود: ${code}\nصالح لمدة 15 دقيقة.`);
   if (!sent) fail(502, "تعذر إرسال البريد الآن.", "The email could not be sent right now.");
 }
 
-async function useCode(c: Ctx, address: string, purpose: "verify" | "reset", code: string) {
+async function useCode(c: Ctx, address: string, purpose: Purpose, code: string) {
   const id = `${purpose}:${address}`;
   const row = await c.store.get<{ id: string; hash: string; expires: number; tries: number }>("codes", id);
   const bad = () => fail(400, "الكود غلط أو انتهت صلاحيته.", "Wrong or expired code.");
@@ -158,6 +178,22 @@ route("POST", "/auth/login", "public", async (c) => {
     await sendCode(c, user.email, "verify");
     return { verify: user.email };
   }
+  // Accounts that control a publisher or the whole app always need the emailed code as well.
+  if (needsTwoStep(user)) {
+    await sendCode(c, user.email, "login");
+    return { twoStep: user.email };
+  }
+  return session(c, user);
+});
+
+export const needsTwoStep = (u: User) => u.role === "admin" || u.role === "publisher_owner" || Boolean(u.settings.twoStep);
+
+/** The second step. A "login" code only exists after the right password was entered. */
+route("POST", "/auth/two-step", "public", async (c) => {
+  const data = input(c, z.object({ email, code: text(6, 6) }));
+  await useCode(c, data.email, "login", data.code);
+  const [user] = await c.store.find<User>("users", { email: data.email });
+  if (!user) return fail(400, "الحساب غير موجود.", "Account not found.");
   return session(c, user);
 });
 
@@ -197,7 +233,7 @@ route("PATCH", "/me", "user", async (c) => {
         bio: z.string().max(400),
         interests: z.array(text(30)).max(12),
         consents: z.object({ recommend: z.boolean(), stats: z.boolean() }),
-        settings: z.object({ publicShelves: z.boolean(), proximity: z.boolean(), eventAlerts: z.boolean() }),
+        settings: z.object({ publicShelves: z.boolean(), proximity: z.boolean(), eventAlerts: z.boolean(), twoStep: z.boolean().optional() }),
       })
       .partial(),
   );

@@ -37,7 +37,6 @@ import {
   Catalogue,
   Dashboard,
   EventForm,
-  HouseAssistant,
   HouseGate,
   HouseOrders,
   Import,
@@ -66,7 +65,7 @@ function Nav({ me, path }: { me: Me | null; path: string }) {
             home,
             community,
             products && [products, "orders", tr("المنتجات والطلبات", "Products")],
-            ai(can("books") ? "/house/assistant" : "/assistant"),
+            ai("/assistant"),
             settings,
             owner && ["/house/team", "people", tr("الموظفين", "Staff")],
           ]
@@ -179,7 +178,7 @@ export default function App() {
       case "welcome":
         return signedIn(<Welcome next={query.get("next") ?? "/"} />);
       case "verify":
-        return <Verify email={query.get("email") ?? ""} next={query.get("next") ?? "/"} />;
+        return <Verify email={query.get("email") ?? ""} next={query.get("next") ?? "/"} login={query.get("mode") === "login"} />;
       case "forgot":
         return <Forgot />;
       case "staff":
@@ -229,7 +228,7 @@ export default function App() {
           case "orders":
             return staff(<HouseOrders />);
           case "assistant":
-            return staff(<HouseAssistant />);
+            return <Assistant />;
           case "booth":
             return staff(<BoothProfile />);
           case "team":

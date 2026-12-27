@@ -10,8 +10,6 @@ export const env = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     RESEND_API_KEY: z.string().default(""),
     EMAIL_FROM: z.string().default(""),
-    ANTHROPIC_API_KEY: z.string().default(""),
-    AI_MODEL: z.string().default("claude-haiku-5-5"),
     ADMIN_EMAIL: z.string().default(""),
     ADMIN_PASSWORD: z.string().default(""),
   })

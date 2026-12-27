@@ -17,15 +17,10 @@ export const fail = (status: number, ar: string, en: string): never => {
 export const notFound = () => fail(404, "مش موجود.", "Not found.");
 export const forbidden = () => fail(403, "مش مسموح لحسابك بالخطوة دي.", "Your account cannot do this.");
 
-export type Llm = {
-  text(system: string, prompt: string): Promise<string>;
-  readImage(system: string, base64: string, mediaType: string): Promise<string>;
-};
 export type Deps = {
   store: Store;
   /** Returns false when the message could not be delivered. */
   sendEmail(to: string, subject: string, body: string): Promise<boolean>;
-  llm: Llm | null;
   hashRounds: number;
   now(): number;
 };

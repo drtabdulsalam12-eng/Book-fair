@@ -14,7 +14,7 @@ React app (apps/frontend) ──► API ──► core rules (apps/backend/src/c
                                                                               └─ memory     (tests)
 ```
 
-All permissions and rules live in `core`, once. The server adds HTTP, rate limits, email and the AI provider.
+All permissions and rules live in `core`, once. The server adds HTTP, rate limits and email.
 When the site is built without `VITE_API_BASE_URL`, the same rules run in the browser with made-up data.
 
 | Role | Can |
@@ -36,7 +36,7 @@ cp apps/backend/.env.example apps/backend/.env   # set MONGODB_URI and ADMIN_EMA
 npm run dev
 ```
 
-Demo without a database: `VITE_DEMO=1 npm run dev:frontend`.
+Demo without a database: `VITE_DEMO=1 npm run dev:frontend`. Demo accounts: `reader@`, `author@`, `publisher@`, `staff@`, `owner@demo.bookverse`, password `bookverse-demo`.
 
 Checks: `npm run typecheck`, `npm test`, `npm run build`.
 
@@ -45,14 +45,18 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 1. Create a MongoDB database (for example MongoDB Atlas).
 2. Host `apps/backend` (`npm run build --workspace @bookverse/backend`, then `npm start`) with the variables in
    `.env.example`. Set `FRONTEND_ORIGIN=https://drtabdulsalam12-eng.github.io` and `TRUST_PROXY=1`.
-3. Set `RESEND_API_KEY` and `EMAIL_FROM` for email codes, and `ANTHROPIC_API_KEY` for AI.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` for email codes. Administrators and publisher owners need them to sign in.
 4. In the GitHub repository variables set `VITE_API_BASE_URL` to the server address and re-run the deploy workflow.
 
-## AI
+## Assistant
 
-The assistant returns only rows from the catalogue. With an API key the model reads a question into search
-filters, reads a cover photo, and drafts a blurb that the publisher reviews. It never supplies book records.
-Without a key the assistant matches keywords, and cover reading and drafting are switched off.
+A chat that runs on the app's own rules, with no outside AI service and no key. It understands Egyptian Arabic and English
+requests (category, language, length, price, translated or not), follow-up questions about the books it showed, and it only
+mentions books in the catalogue. It is not a language model, so free conversation is limited.
+
+Cover photos are read on the visitor's device with Tesseract. Clear printed titles work best.
+
+Security notes: `docs/security.md`.
 
 ## Limits
 

@@ -52,4 +52,4 @@ export async function handle(deps: Deps, request: Request): Promise<Response> {
     return { status: 500, body: { ar: "حصلت مشكلة من عندنا.", en: "Something went wrong on our side." } };
   }
 }
-export type { Deps, Llm } from "./http.js";
+export type { Deps } from "./http.js";

@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 function contentSecurityPolicy(apiOrigin: string): Plugin {
   const policy = [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' https: data: blob:",

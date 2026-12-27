@@ -39,7 +39,7 @@ export type User = {
   bio: string;
   interests: string[];
   consents: { recommend: boolean; stats: boolean };
-  settings: { publicShelves: boolean; proximity: boolean; eventAlerts: boolean };
+  settings: { publicShelves: boolean; proximity: boolean; eventAlerts: boolean; twoStep?: boolean };
   publisherId: string;
   permissions: Permission[];
   boothId: string;

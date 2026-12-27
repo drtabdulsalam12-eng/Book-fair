@@ -48,8 +48,6 @@ export async function halls(c: Ctx) {
   return list.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
 }
 
-route("GET", "/meta", "public", async (c) => ({ ai: Boolean(c.llm) }));
-
 route("GET", "/books", "public", async (c) => {
   const q = c.query;
   const s: Search = {
@@ -124,7 +122,8 @@ route("GET", "/books/:id/pdf", "user", async (c) => {
   const book = await c.store.get<Book>("books", c.params.id);
   if (!book) return notFound();
   const staff = user.publisherId === book.publisherId || user.role === "admin";
-  if (book.pdfStatus !== "approved" && !staff) forbidden();
+  const publisher = await c.store.get<Publisher>("publishers", book.publisherId);
+  if ((book.pdfStatus !== "approved" || book.draft || publisher?.status !== "approved") && !staff) forbidden();
   const file = await c.store.get<StoredFile>("files", book.pdfFileId);
   return file ? { data: file.data } : notFound();
 });

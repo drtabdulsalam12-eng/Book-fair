@@ -39,3 +39,17 @@ export function normalize(value: string) {
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .trim();
 }
+
+export const words = (value: string) => value.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Same word, allowing one slip in words of four letters or more. */
+export function similar(a: string, b: string) {
+  const [x, y] = [a.replace(/^ال(?=\S{3,})/, ""), b.replace(/^ال(?=\S{3,})/, "")];
+  if (x === y) return true;
+  if (x.length < 4 || Math.abs(x.length - y.length) > 1) return false;
+  let i = 0;
+  while (x[i] === y[i]) i++;
+  return (
+    x.slice(i + 1) === y.slice(i + 1) || x.slice(i + 1) === y.slice(i) || x.slice(i) === y.slice(i + 1)
+  );
+}

@@ -20,8 +20,8 @@ export function Privacy() {
     [
       tr("خدمات خارجية", "Outside services"),
       tr(
-        "عند تشغيل الخادم قد يُرسل بريدك لخدمة إرسال الرسائل، وسؤالك للمساعد أو صورة الغلاف لمزوّد الذكاء الاصطناعي.",
-        "With a server, your email goes to the mail service, and assistant questions or cover photos go to the AI provider.",
+        "عند تشغيل الخادم قد يُرسل بريدك لخدمة إرسال الرسائل. المساعد يعمل داخل التطبيق، وصورة الغلاف تُقرأ على جهازك ولا تُرسل.",
+        "With a server, your email goes to the mail service. The assistant runs inside the app, and cover photos are read on your device.",
       ),
     ],
     [

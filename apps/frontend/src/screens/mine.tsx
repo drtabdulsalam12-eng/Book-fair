@@ -806,7 +806,7 @@ export function Settings() {
           <h2>{tr("دار النشر", "Publisher")}</h2>
           {(me!.role === "publisher_owner" || can("stats")) && link("/house", tr("إحصاءات الدار", "Publisher figures"))}
           {can("orders") && link("/house/orders", tr("طلبات الحجز", "Reservations"))}
-          {can("books") && link("/house/assistant", tr("مساعد الدار", "Assistant"))}
+          {link("/assistant", tr("المساعد", "Assistant"))}
           {can("import") && link("/house/import", tr("رفع ملف Excel للكتب", "Upload books from Excel"))}
           {me!.role === "publisher_owner" && link("/house/team", tr("العاملين وصلاحياتهم", "Staff and permissions"))}
           {me!.role === "publisher_owner" &&
@@ -815,6 +815,13 @@ export function Settings() {
           {can("posts") && link("/house/event", tr("فعالية جديدة", "New event"))}
           {can("posts") && link("/community", tr("النشر في المجتمع", "Post to the community"))}
         </>
+      )}
+      {me && !["publisher_owner", "admin"].includes(me.role) && (
+        <Toggle
+          label={tr("كود على البريد عند كل دخول (تحقق بخطوتين)", "Email code at each sign-in (two-step)")}
+          checked={Boolean(me.settings.twoStep)}
+          onChange={(twoStep) => patch({ settings: { ...me.settings, twoStep } })}
+        />
       )}
       {me && !house && (
         <>

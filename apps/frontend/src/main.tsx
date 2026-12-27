@@ -9,11 +9,14 @@ import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./styles.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// Static hosting cannot send a frame-blocking header, so the app refuses to start inside another site.
+if (window.top === window.self)
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+else document.getElementById("root")!.textContent = "افتح BOOKVERSE في صفحته الأصلية.";
 
 // Keeps the app shell available on the fair's weak network.
 if (import.meta.env.PROD && "serviceWorker" in navigator)

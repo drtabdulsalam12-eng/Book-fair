@@ -1,159 +1,218 @@
-import { useRef, useState } from "react";
-import { api, fileToBase64 } from "../lib/api";
-import { go, useAction, useApp, useData, type BookView } from "../lib/app";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../lib/api";
+import { go, useApp, type BookView } from "../lib/app";
 import { lang, num, tr } from "../lib/i18n";
 import { Icon } from "../ui/icons";
 import { Back, BookRow, Title } from "../ui/kit";
 import { Heart } from "./fair";
 
-type Turn = { question: string; count: number; books: BookView[]; query: string };
-let history: Turn[] = [];
+type Both = { ar: string; en: string };
+type Turn = { from: "me" | "bot"; text: string; books?: BookView[]; chips?: Both[] };
+// The conversation lasts until the tab is closed, one per account.
+let chat: { owner: string; turns: Turn[]; context?: unknown } = { owner: "", turns: [] };
+
+/** Writes a reply out a few words at a time. */
+function Typed({ text, live, onStep }: { text: string; live: boolean; onStep(): void }) {
+  const all = text.split(" ");
+  const [shown, setShown] = useState(live && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : all.length);
+  useEffect(() => {
+    onStep();
+    if (shown >= all.length) return;
+    const timer = setTimeout(() => setShown(shown + 1), 45);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  return <p aria-label={text}>{all.slice(0, shown).join(" ")}</p>;
+}
 
 export function Assistant() {
   const { me } = useApp();
-  const { data: meta } = useData<{ ai: boolean }>("/meta");
-  const [turns, setTurns] = useState(history);
+  if (chat.owner !== me?.email) chat = { owner: me?.email ?? "", turns: [] };
+  const [turns, setTurns] = useState(chat.turns);
   const [text, setText] = useState("");
-  const { busy, run } = useAction();
+  const [waiting, setWaiting] = useState(false);
+  const fresh = useRef(-1);
+  const end = useRef<HTMLDivElement>(null);
+  // Braces matter: newer browsers return a promise here, and an effect must not return it.
+  const follow = () => {
+    end.current?.scrollIntoView({ block: "end" });
+  };
   const Recognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
-  const ask = (question: string) => {
+  const push = (turn: Turn) => {
+    chat.turns = [...chat.turns, turn].slice(-40);
+    setTurns(chat.turns);
+  };
+  useEffect(follow, [turns.length, waiting]);
+
+  const send = async (message: string) => {
+    if (waiting || !message.trim()) return;
     if (!me) return go("/login");
-    void run(async () => {
-      const answer = await api("POST", "/assistant", { question });
-      const params = new URLSearchParams(
-        Object.entries(answer.filters)
-          .filter(([, v]) => v)
-          .map(([k, v]) => [k, String(v)]),
-      );
+    setText("");
+    push({ from: "me", text: message.trim() });
+    setWaiting(true);
+    try {
+      const started = Date.now();
+      const answer = await api("POST", "/assistant", { message: message.trim(), context: chat.context });
+      // A short pause, so the reply does not land before the question has been read.
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 600 - (Date.now() - started))));
+      chat.context = answer.context;
+      // Arabic digits for numbers in the sentence; booth codes such as A07 stay as printed on the signs.
+      const reply = tr(answer.reply.ar.replace(/(?<![A-Za-z0-9])\d+/g, (n: string) => num(Number(n))), answer.reply.en);
+      fresh.current = chat.turns.length;
+      push({ from: "bot", text: reply, books: answer.books, chips: answer.chips });
       if (JSON.parse(localStorage.getItem("bv.access") ?? "{}").voice && "speechSynthesis" in window) {
-        const say = new SpeechSynthesisUtterance(
-          answer.count
-            ? tr(`لقيت ${answer.count} كتب. `, `Found ${answer.count} books. `) + answer.books.slice(0, 3).map((b: { title: string }) => b.title).join("، ")
-            : tr("مفيش كتب بالمواصفات دي.", "No matching books."),
-        );
+        const say = new SpeechSynthesisUtterance(reply);
         say.lang = lang === "ar" ? "ar-EG" : "en-GB";
         speechSynthesis.speak(say);
       }
-      history = [...history, { question, count: answer.count, books: answer.books, query: String(params) }].slice(-10);
-      setTurns(history);
-      setText("");
-    });
+    } catch (error) {
+      push({ from: "bot", text: (error as Error).message });
+    } finally {
+      setWaiting(false);
+    }
   };
   const listen = () => {
     const recognition = new Recognition();
     recognition.lang = lang === "ar" ? "ar-EG" : "en-GB";
-    recognition.onresult = (e: any) => ask(e.results[0][0].transcript);
+    recognition.onresult = (e: any) => void send(e.results[0][0].transcript);
     recognition.start();
   };
+  const chips: Both[] = turns.length
+    ? (turns[turns.length - 1].chips ?? [])
+    : [
+        { ar: "رشحلي رواية", en: "Recommend a novel" },
+        { ar: "محتار أقرا إيه", en: "Suggest anything" },
+        { ar: "كتب فلسفة من ٥٠ لـ ١٠٠ صفحة", en: "Philosophy books from 50 to 100 pages" },
+      ];
   return (
-    <main>
-      <Title note={tr("يجاوب من كتب الدور المشاركة فقط.", "Answers only from participating publishers' books.")}>
-        {tr("المساعد", "Assistant")}
-      </Title>
-      {meta && !meta.ai && (
-        <p>
-          <small>
-            {tr(
-              "يعمل الآن بمطابقة الكلمات. الفهم بالذكاء الاصطناعي يحتاج تفعيله على الخادم.",
-              "Running on keyword matching. AI understanding needs to be enabled on the server.",
-            )}
-          </small>
-        </p>
-      )}
-      {turns.map((t, i) => (
-        <div key={i}>
-          <p>
-            <small>{tr("أنت", "You")}</small>
-            <br />
-            <b>{t.question}</b>
-          </p>
-          <p>
-            {t.count
-              ? tr(`لقيت ${num(t.count)} كتب في المعرض تناسب طلبك:`, `Found ${t.count} matching books:`)
-              : tr(
-                  "مفيش كتب بالمواصفات دي في كتالوج المعرض. جرّب تغيّر التصنيف أو عدد الصفحات.",
-                  "Nothing in the fair catalogue matches. Try another category or length.",
-                )}
-          </p>
-          {t.books.map((b) => (
-            <BookRow key={b.id} book={b} action={<Heart bookId={b.id} />} />
-          ))}
-          {t.count > t.books.length && (
-            <a className="link" href={`#/search?${t.query}`}>
-              {tr("عرض كل النتائج", "All results")}
-            </a>
-          )}
-        </div>
-      ))}
-      <div className="chips">
-        {[
-          tr("كتب فلسفة من ٥٠ لـ ١٠٠ صفحة", "philosophy books from 50 to 100 pages"),
-          tr("رواية بالعربي", "Arabic novel"),
-        ].map((s) => (
-          <button key={s} className="chip" onClick={() => ask(s)}>
-            {s}
+    <main className="chat">
+      <div className="line">
+        <span>
+          <h1>{tr("المساعد", "Assistant")}</h1>
+          <small>{tr("ردود آلية من كتب دور المعرض", "Automated replies from the fair catalogue")}</small>
+        </span>
+        {turns.length > 0 && (
+          <button
+            className="link"
+            onClick={() => {
+              chat = { owner: chat.owner, turns: [] };
+              setTurns([]);
+            }}
+          >
+            {tr("محادثة جديدة", "New chat")}
           </button>
-        ))}
-        <a className="chip" href="#/scan">
-          {tr("بالكاميرا", "Camera")}
-        </a>
+        )}
       </div>
-      <form
-        className="actions"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) ask(text.trim());
-        }}
-      >
-        <div className="search">
+      <div className="talk" role="log" aria-live="polite">
+        <div className="bubble bot">
+          <p>{tr(`أهلاً ${me?.name.split(" ")[0] ?? ""}! احكيلي نفسك تقرا إيه.`, `Hi ${me?.name.split(" ")[0] ?? ""}! Tell me what you feel like reading.`)}</p>
+        </div>
+        {turns.map((t, i) => (
+          <div key={i} className={`bubble ${t.from}`}>
+            {t.from === "bot" ? <Typed text={t.text} live={i === fresh.current} onStep={follow} /> : <p>{t.text}</p>}
+            {t.books?.map((b) => <BookRow key={b.id} book={b} action={<Heart bookId={b.id} />} />)}
+          </div>
+        ))}
+        {waiting && (
+          <div className="bubble bot typing" aria-label={tr("بيكتب", "Typing")}>
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
+      </div>
+      <div ref={end} className="end" />
+      <div className="composer">
+        <div className="chips scroll">
+          {chips.map((c) => (
+            <button key={c.ar} className="chip" onClick={() => void send(tr(c.ar, c.en))}>
+              {tr(c.ar, c.en)}
+            </button>
+          ))}
+          <a className="chip" href="#/scan">
+            {tr("صوّر غلاف", "Scan a cover")}
+          </a>
+        </div>
+        <form
+          className="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(text);
+          }}
+        >
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={tr("اكتب ما تبحث عنه", "What are you looking for?")}
+            placeholder={tr("اكتب رسالتك", "Write a message")}
             maxLength={300}
-            aria-label={tr("سؤالك", "Your question")}
+            enterKeyHint="send"
+            aria-label={tr("رسالتك", "Your message")}
           />
           {Recognition && (
-            <button type="button" className="iconbtn" onClick={listen} aria-label={tr("اسأل بصوتك", "Ask by voice")}>
+            <button type="button" className="iconbtn" onClick={listen} aria-label={tr("اتكلم", "Speak")}>
               <Icon name="mic" />
             </button>
           )}
-          <button className="iconbtn" disabled={busy} aria-label={tr("إرسال", "Send")}>
+          <button className="iconbtn" disabled={waiting} aria-label={tr("إرسال", "Send")}>
             <Icon name="back" />
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </main>
   );
 }
 
+/** The photo never leaves the device: it is read here, and only the words are matched with the catalogue. */
+async function readCover(image: HTMLCanvasElement) {
+  const { createWorker } = await import("tesseract.js");
+  const base = new URL(`${import.meta.env.BASE_URL}ocr`, location.href).href;
+  const worker = await createWorker(["ara", "eng"], 1, {
+    workerPath: `${base}/worker.min.js`,
+    corePath: base,
+    langPath: base,
+    workerBlobURL: false,
+  });
+  try {
+    return (await worker.recognize(image)).data.text;
+  } finally {
+    await worker.terminate();
+  }
+}
+
 export function Scan() {
   const { me } = useApp();
-  const { data: meta } = useData<{ ai: boolean }>("/meta");
-  const [result, setResult] = useState<{ title: string; books: BookView[] } | null>(null);
+  const [books, setBooks] = useState<BookView[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const { busy, run } = useAction();
-  const read = (file: File) =>
-    run(async () => {
-      // Shrink the photo before sending it.
+  const read = async (file: File) => {
+    setBusy(true);
+    setFailed(false);
+    setBooks(null);
+    try {
       const image = await createImageBitmap(file);
-      const scale = Math.min(1, 1000 / Math.max(image.width, image.height));
+      const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
       const canvas = Object.assign(document.createElement("canvas"), {
         width: image.width * scale,
         height: image.height * scale,
       });
       canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b!), "image/jpeg", 0.8));
-      setResult(await api("POST", "/assistant/cover", { image: await fileToBase64(blob), type: "image/jpeg" }));
-    });
+      const text = (await readCover(canvas)).slice(0, 3000);
+      setBooks((await api("POST", "/assistant/cover", { text })).books);
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <main>
       <Back />
       <Title note={tr("صوّر الغلاف ونعرّفك الكتاب ومكانه.", "Photograph a cover to find the book.")}>
         {tr("امسح الغلاف", "Scan a cover")}
       </Title>
-      {meta?.ai && me ? (
+      {me ? (
         <>
           <input
             ref={input}
@@ -161,32 +220,32 @@ export function Scan() {
             accept="image/*"
             capture="environment"
             hidden
-            onChange={(e) => e.target.files?.[0] && read(e.target.files[0])}
+            onChange={(e) => {
+              if (e.target.files?.[0]) void read(e.target.files[0]);
+              e.target.value = "";
+            }}
           />
           <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
             <Icon name="camera" /> {busy ? tr("بنقرا الغلاف…", "Reading…") : tr("افتح الكاميرا", "Open camera")}
           </button>
+          <p>
+            <small>
+              {tr(
+                "الصورة بتتقري على جهازك ومش بتتبعت. أول مرة بتاخد وقت أطول. الخطوط المزخرفة ممكن ما تتقريش.",
+                "The photo is read on your device and is not sent. The first time takes longer. Decorative lettering may not be read.",
+              )}
+            </small>
+          </p>
         </>
       ) : (
-        <p className="box">
-          {!me
-            ? tr("سجّل الدخول لاستخدام الكاميرا.", "Sign in to use the camera.")
-            : tr(
-                "قراءة الغلاف محتاجة تفعيل الذكاء الاصطناعي على الخادم. اكتب اسم الكتاب بدلاً من ذلك.",
-                "Cover reading needs AI on the server. Type the title instead.",
-              )}
-        </p>
+        <p className="box">{tr("سجّل الدخول لاستخدام الكاميرا.", "Sign in to use the camera.")}</p>
       )}
-      {result &&
-        (result.books.length ? (
-          result.books.map((b) => <BookRow key={b.id} book={b} />)
+      {failed && <p>{tr("ما قدرناش نقرا الصورة. اكتب اسم الكتاب.", "The photo could not be read. Type the title.")}</p>}
+      {books &&
+        (books.length ? (
+          books.map((b) => <BookRow key={b.id} book={b} />)
         ) : (
-          <p>
-            {tr(
-              `قرأنا «${result.title || "؟"}» ومش لاقيينه في المعرض.`,
-              `Read "${result.title || "?"}", not found at the fair.`,
-            )}
-          </p>
+          <p>{tr("مش لاقيين الغلاف ده في كتب المعرض. جرّب صورة أوضح أو اكتب الاسم.", "No match. Try a clearer photo or type the title.")}</p>
         ))}
       <form
         onSubmit={(e) => {

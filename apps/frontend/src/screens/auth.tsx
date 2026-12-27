@@ -34,9 +34,11 @@ function Form({ onSubmit, children }: { onSubmit(): void; children: ReactNode })
 
 function useSignIn() {
   const { setMe } = useApp();
-  return (result: { token?: string; user?: Me; verify?: string }, next = "/") => {
+  return (result: { token?: string; user?: Me; verify?: string; twoStep?: string }, next = "/") => {
     sessionStorage.setItem("bv.entered", "1");
     if (result.verify) return go(`/verify?email=${encodeURIComponent(result.verify)}&next=${encodeURIComponent(next)}`);
+    if (result.twoStep)
+      return go(`/verify?email=${encodeURIComponent(result.twoStep)}&next=${encodeURIComponent(next)}&mode=login`);
     setToken(result.token!);
     setMe(result.user!);
     go(result.user!.role === "admin" && next === "/" ? "/admin" : next);
@@ -54,11 +56,6 @@ export function Login() {
     refresh();
     go("/");
   };
-  const demo = (email: string) =>
-    run(async () => {
-      const { DEMO_PASSWORD } = await import("../lib/demo");
-      signIn(await api("POST", "/auth/login", { login: email, password: DEMO_PASSWORD }));
-    });
   return (
     <main className="auth">
       <div className="topbar">
@@ -114,24 +111,6 @@ export function Login() {
         <br />
         <small>{tr("بحث وخريطة بس، من غير حجز", "Search and map only, no reservations")}</small>
       </p>
-      {isDemo && (
-        <div className="box dashed">
-          <b>{tr("جرّب بحساب جاهز", "Try a ready account")}</b>
-          <div className="chips">
-            {[
-              ["reader", tr("قارئة", "Reader")],
-              ["author", tr("كاتب", "Author")],
-              ["publisher", tr("دار نشر", "Publisher")],
-              ["staff", tr("عامل الدار", "Staff")],
-              ["owner", tr("مالك التطبيق", "App owner")],
-            ].map(([id, name]) => (
-              <button key={id} className="chip" disabled={busy} onClick={() => demo(`${id}@demo.bookverse`)}>
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <p className="center">
         <a className="link" href="#/privacy">
           {tr("الخصوصية والشروط", "Privacy and terms")}
@@ -342,7 +321,7 @@ export function Welcome({ next }: { next: string }) {
   );
 }
 
-export function Verify({ email, next }: { email: string; next: string }) {
+export function Verify({ email, next, login = false }: { email: string; next: string; login?: boolean }) {
   const [code, setCode] = useState("");
   const { busy, run } = useAction();
   const signIn = useSignIn();
@@ -350,9 +329,9 @@ export function Verify({ email, next }: { email: string; next: string }) {
     <main>
       <Back />
       <Title note={tr(`بعتنا كود من ٦ أرقام على ${email}`, `We sent a 6-digit code to ${email}`)}>
-        {tr("تأكيد البريد", "Confirm your email")}
+        {login ? tr("خطوة تأكيد الدخول", "Confirm sign-in") : tr("تأكيد البريد", "Confirm your email")}
       </Title>
-      <Form onSubmit={() => run(async () => signIn(await api("POST", "/auth/verify", { email, code }), next))}>
+      <Form onSubmit={() => run(async () => signIn(await api("POST", login ? "/auth/two-step" : "/auth/verify", { email, code }), next))}>
         <Field
           label={tr("الكود", "Code")}
           value={code}
@@ -366,6 +345,7 @@ export function Verify({ email, next }: { email: string; next: string }) {
           {tr("تأكيد", "Confirm")}
         </button>
       </Form>
+      {!login && (
       <button
         className="link"
         disabled={busy}
@@ -373,6 +353,7 @@ export function Verify({ email, next }: { email: string; next: string }) {
       >
         {tr("ابعت الكود تاني", "Resend code")}
       </button>
+      )}
     </main>
   );
 }

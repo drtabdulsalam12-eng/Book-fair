@@ -1,7 +1,8 @@
 // The browser demo runs the same rules as the server against a local database.
 // Everything here is made-up sample data and stays on the visitor's device.
-import { createUser } from "../../../backend/src/core/auth";
+import { createUser, session } from "../../../backend/src/core/auth";
 import type { Ctx, Deps } from "../../../backend/src/core/http";
+import type { User } from "../../../backend/src/core/types";
 import { handle, type Request } from "../../../backend/src/core/index";
 import { MemoryStore, type Data } from "../../../backend/src/core/store";
 import { idbGet, idbSet } from "./idb";
@@ -28,7 +29,6 @@ async function start(): Promise<Deps> {
   });
   const d: Deps = {
     store,
-    llm: null,
     hashRounds: 1000,
     now: Date.now,
     sendEmail: async (_to, _subject, body) => {
@@ -49,13 +49,10 @@ async function seed(d: Deps) {
   const c = d as Ctx;
   const account = (email: string, name: string, extra: object = {}) =>
     createUser(c, { email, name, verified: true, ...extra }, DEMO_PASSWORD);
+  // The seed opens sessions directly: owners would otherwise be asked for an emailed code.
   const login = async (email: string) => {
-    const res = await handle(d, {
-      method: "POST",
-      path: "/auth/login",
-      body: { login: email, password: DEMO_PASSWORD },
-    });
-    return (res.body as { token: string }).token;
+    const [user] = await d.store.find<User>("users", { email });
+    return (await session(c, user)).token;
   };
   const call = async (method: string, path: string, token: string, body?: unknown) =>
     (await handle(d, { method, path, token, body })).body as any;
