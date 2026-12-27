@@ -422,6 +422,14 @@ export function Forgot() {
           <button className="btn" disabled={busy}>
             {tr("حفظ", "Save")}
           </button>
+          <button
+            type="button"
+            className="link"
+            disabled={busy}
+            onClick={() => run(() => api("POST", "/auth/forgot", { email }), tr("بعتنا كود جديد.", "A new code was sent."))}
+          >
+            {tr("ابعت الكود تاني", "Resend code")}
+          </button>
         </Form>
       )}
       <p className="center">
