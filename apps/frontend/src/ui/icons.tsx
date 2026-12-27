@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   back: "M5 12h15m-6-6 6 6-6 6",
   close: "M6 6l12 12M18 6 6 18",
   chevron: "M15 6l-6 6 6 6",
+  access: "M12 3a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 12 3ZM5 8l7 1.5L19 8m-7 1.5V14m0 0-3 7m3-7 3 7",
   eye: "M2 12s3.500-6 10-6 10 6 10 6-3.500 6-10 6S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   file: "M6 3h8l4 4v14H6V3Zm8 0v4h4",
   plus: "M12 5v14M5 12h14",

@@ -92,6 +92,11 @@ function Nav({ me, path, phoneOnly, signOut }: { me: Me | null; path: string; ph
   const here = entries.find(([to]) => current(to))?.[2];
   return (
     <>
+      {me?.role === "reader" && !me.isAuthor && (
+        <a className="a11y wide-only" href="#/accessibility" aria-label={tr("وضع ذوي الهمم", "Accessibility mode")} title={tr("وضع ذوي الهمم", "Accessibility mode")}>
+          <Icon name="access" size={24} />
+        </a>
+      )}
       <div className="menubar">
         <button
           className="iconbtn"
@@ -102,6 +107,11 @@ function Nav({ me, path, phoneOnly, signOut }: { me: Me | null; path: string; ph
         >
           <Icon name="menu" size={26} />
         </button>
+      {me?.role === "reader" && !me.isAuthor && (
+        <a className="a11y inbar" href="#/accessibility" aria-label={tr("وضع ذوي الهمم", "Accessibility mode")} title={tr("وضع ذوي الهمم", "Accessibility mode")}>
+          <Icon name="access" size={24} />
+        </a>
+      )}
         <span>{here}</span>
       </div>
       {open && <div className="shade" onClick={() => setOpen(false)} />}

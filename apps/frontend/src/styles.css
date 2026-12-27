@@ -205,3 +205,12 @@ img.avatar { object-fit: cover; }
 summary { cursor: pointer; }
 .row { flex-wrap: wrap; } .row > .grow { min-width: 12rem; }
 .postbook .cover b { font-size: .65rem; line-height: 1.5; }
+
+/* Reader accounts: accessibility shortcut, top right. Beside the menu button on phones. */
+.a11y { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .6rem; background: #5a4030; color: #f4eddd; }
+.a11y.wide-only { position: fixed; z-index: 5; top: calc(2.8rem + env(safe-area-inset-top, 0px)); right: 14rem; }
+.a11y.inbar { display: none; }
+@media (max-width: 59.99rem) {
+  .a11y.wide-only { display: none; }
+  .a11y.inbar { display: grid; }
+}
